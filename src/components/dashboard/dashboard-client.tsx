@@ -90,7 +90,7 @@ export function DashboardClient({
 
       {/* Bố cục 2 cột chính */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        {/* CỘT TRÁI (7 cột): Hero Doanh thu + 2 Thẻ KPI + Ca chụp hôm nay & sắp tới */}
+        {/* CỘT TRÁI (7 cột): Hero Doanh thu + 2 Thẻ KPI + Ca chụp hôm nay & sắp tới + Hạn giao ảnh & Hậu kỳ */}
         <div className="space-y-5 lg:col-span-7">
           {/* Thẻ Hero Tổng doanh thu tháng (Chữ trắng trên nền xanh biển) */}
           <Link href="/finance" className="block group">
@@ -263,9 +263,73 @@ export function DashboardClient({
               )}
             </CardContent>
           </Card>
+
+          {/* Hạn giao ảnh & Hậu kỳ (đặt ngay dưới Ca chụp hôm nay & sắp tới) */}
+          <Card className="rounded-2xl border-white bg-white/85 backdrop-blur-xs shadow-[0_8px_24px_-6px_rgba(59,140,226,0.09)]">
+            <CardHeader className="flex flex-row items-center justify-between p-5 pb-3">
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#142a42]">
+                <Images className="h-4 w-4 text-[#3b8ce2]" />
+                <span>Hạn giao ảnh & Hậu kỳ</span>
+              </CardTitle>
+              <Link
+                href="/albums"
+                className="text-xs font-semibold text-[#2E86DE] hover:underline"
+              >
+                Quản lý album
+              </Link>
+            </CardHeader>
+            <CardContent className="p-5 pt-1">
+              {dueAlbums.length === 0 ? (
+                <div className="rounded-xl bg-[#eff6fd]/90 py-8 text-center text-xs text-slate-500">
+                  Tất cả album đã được bàn giao đúng hạn.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {dueAlbums.map((al) => (
+                    <Link
+                      key={al.id}
+                      href="/albums"
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-xl border p-3.5 text-xs transition-colors hover:border-[#7BBDF7]",
+                        al.isDueToday
+                          ? "border-[#7BBDF7] bg-[#e3f1fd]"
+                          : al.isOverdue
+                          ? "border-amber-300 bg-amber-50/70"
+                          : "border-[#e1effb] bg-[#f4f9fe]"
+                      )}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="truncate font-bold text-[#142a42]">{al.title}</p>
+                        <p className="text-slate-500">
+                          {al.dueDate
+                            ? `Hạn giao: ${formatDateVN(al.dueDate)}`
+                            : "Chưa đặt ngày hẹn giao"}
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "shrink-0 text-[11px]",
+                          al.isDueToday && "border-[#3b8ce2] bg-[#3b8ce2] text-white",
+                          al.isOverdue && "border-amber-400 bg-amber-100 text-amber-900",
+                          !al.isDueToday && !al.isOverdue && "border-[#cde2f6] bg-white text-[#2573c7]"
+                        )}
+                      >
+                        {al.isDueToday
+                          ? "Giao hôm nay"
+                          : al.isOverdue
+                          ? "Quá hạn"
+                          : ALBUM_STATUS_BADGE[al.status] ?? al.status}
+                      </Badge>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
-        {/* CỘT PHẢI (5 cột): Lịch tháng tương tác + Hạn giao ảnh & Hậu kỳ + Trạng thái vận hành */}
+        {/* CỘT PHẢI (5 cột): Lịch tháng tương tác + Trạng thái vận hành */}
         <div className="space-y-5 lg:col-span-5">
           {/* Lịch tháng tương tác */}
           <Card className="rounded-2xl border-white bg-white/85 backdrop-blur-xs shadow-[0_8px_24px_-6px_rgba(59,140,226,0.09)]">
@@ -411,70 +475,6 @@ export function DashboardClient({
                   </div>
                 )}
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Hạn giao ảnh & Hậu kỳ */}
-          <Card className="rounded-2xl border-white bg-white/85 backdrop-blur-xs shadow-[0_8px_24px_-6px_rgba(59,140,226,0.09)]">
-            <CardHeader className="flex flex-row items-center justify-between p-5 pb-3">
-              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#142a42]">
-                <Images className="h-4 w-4 text-[#3b8ce2]" />
-                <span>Hạn giao ảnh & Hậu kỳ</span>
-              </CardTitle>
-              <Link
-                href="/albums"
-                className="text-xs font-semibold text-[#2E86DE] hover:underline"
-              >
-                Quản lý album
-              </Link>
-            </CardHeader>
-            <CardContent className="p-5 pt-1">
-              {dueAlbums.length === 0 ? (
-                <div className="rounded-xl bg-[#eff6fd]/90 py-4 text-center text-xs text-slate-500">
-                  Tất cả album đã được bàn giao đúng hạn.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {dueAlbums.map((al) => (
-                    <Link
-                      key={al.id}
-                      href="/albums"
-                      className={cn(
-                        "flex items-center justify-between gap-3 rounded-xl border p-3 text-xs transition-colors hover:border-[#7BBDF7]",
-                        al.isDueToday
-                          ? "border-[#7BBDF7] bg-[#e3f1fd]"
-                          : al.isOverdue
-                          ? "border-amber-300 bg-amber-50/70"
-                          : "border-[#e1effb] bg-[#f4f9fe]"
-                      )}
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="truncate font-bold text-[#142a42]">{al.title}</p>
-                        <p className="text-slate-500">
-                          {al.dueDate
-                            ? `Hạn giao: ${formatDateVN(al.dueDate)}`
-                            : "Chưa đặt ngày hẹn giao"}
-                        </p>
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "shrink-0 text-[11px]",
-                          al.isDueToday && "border-[#3b8ce2] bg-[#3b8ce2] text-white",
-                          al.isOverdue && "border-amber-400 bg-amber-100 text-amber-900",
-                          !al.isDueToday && !al.isOverdue && "border-[#cde2f6] bg-white text-[#2573c7]"
-                        )}
-                      >
-                        {al.isDueToday
-                          ? "Giao hôm nay"
-                          : al.isOverdue
-                          ? "Quá hạn"
-                          : ALBUM_STATUS_BADGE[al.status] ?? al.status}
-                      </Badge>
-                    </Link>
-                  ))}
-                </div>
-              )}
             </CardContent>
           </Card>
 
