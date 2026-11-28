@@ -3,7 +3,16 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus, Trash2, CalendarClock, Wallet, Package, FileText } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  CalendarClock,
+  Wallet,
+  Package,
+  FileText,
+  MessageSquareText,
+} from "lucide-react";
 import { BOOKING_STATUSES, type BookingStatusValue } from "@/features/bookings/schema";
 import {
   deleteBookingAction,
@@ -72,6 +81,32 @@ export function BookingDetailClient({
   const [payKind, setPayKind] = useState<"deposit" | "balance" | "refund">("balance");
   const [payAmount, setPayAmount] = useState(Math.max(0, financials.remaining));
   const [payMethod, setPayMethod] = useState("Chuyển khoản");
+
+  const handleCopyBookingMessage = async () => {
+    const greeting = client?.name ? `Chào ${client.name},` : "Chào bạn,";
+    const sessionLines =
+      sessions.length > 0
+        ? sessions.map(
+            (s) =>
+              `• Thời gian: ${formatDateVN(s.startIso)} (${formatTimeVN(s.startIso)} – ${formatTimeVN(s.endIso)})${
+                s.location ? ` | Địa điểm: ${s.location}` : ""
+              }`
+          )
+        : ["• Thời gian: Đang cập nhật"];
+
+    const message = [
+      `${greeting} Studio gửi bạn thông tin xác nhận lịch chụp (${shortCode}) — "${booking.title}":`,
+      ...sessionLines,
+      `• Tổng chi phí: ${formatVND(financials.total)} | Đã thanh toán: ${formatVND(financials.paid)} | Còn lại: ${formatVND(financials.remaining)}`,
+      booking.note ? `• Ghi chú: ${booking.note}` : "",
+      "Cảm ơn bạn đã tin tưởng Studio. Hẹn gặp bạn tại buổi chụp nhé!",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    await navigator.clipboard.writeText(message);
+    toast.success("Đã chép mẫu tin nhắn xác nhận lịch hẹn gửi khách.");
+  };
 
   const handleOpenOrCreateDocument = () => {
     if (latestDoc) {
@@ -234,6 +269,16 @@ export function BookingDetailClient({
               {client.phone ? ` — ${client.phone}` : ""}
             </div>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleCopyBookingMessage}
+            title="Chép tin nhắn tóm tắt lịch chụp & công nợ để gửi Zalo/Messenger"
+          >
+            <MessageSquareText className="mr-1.5 h-4 w-4" />
+            Chép tin nhắn
+          </Button>
           <Button
             type="button"
             variant="secondary"

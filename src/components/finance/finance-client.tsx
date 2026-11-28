@@ -11,6 +11,7 @@ import {
   Trash2,
   CheckCircle2,
   Clock,
+  Download,
 } from "lucide-react";
 import {
   createExpenseAction,
@@ -21,6 +22,7 @@ import type { FinanceMonthReport, ExpenseWithBooking } from "@/features/finance/
 import type { BookingListItem } from "@/features/bookings/queries";
 import { formatVND, formatVNDInput, parseVNDInput } from "@/lib/money";
 import { formatDateVN, getDateKeyHCM } from "@/lib/date";
+import { downloadCsv } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,6 +103,39 @@ export function FinanceClient({
     customer_debt: 0,
   };
 
+  const handleExportCsv = () => {
+    const rows: (string | number | null | undefined)[][] = [
+      ["BÁO CÁO TÀI CHÍNH STUDIO", `Tháng ${selectedMonth}`],
+      [],
+      ["Chỉ tiêu tổng hợp", "Số tiền (VND)"],
+      ["Doanh thu hoàn thành", r.delivered_sales],
+      ["Giá trị ký mới", r.signed_revenue],
+      ["Thực thu tiền mặt / CK", r.cash_in],
+      ["Tiền cọc thu trong tháng", r.deposit_in],
+      ["Thanh toán phần còn lại", r.balance_in],
+      ["Tổng chi phí đã trả", r.cash_out],
+      ["Hoàn tiền khách", r.refund_out],
+      ["Lợi nhuận gộp", r.gross_profit ?? 0],
+      ["Lợi nhuận ròng", r.net_profit ?? 0],
+      ["Tổng khách còn nợ", r.customer_debt],
+      [],
+      ["SỔ CHI TIẾT KHOẢN CHI"],
+      ["Nhóm chi phí", "Nội dung khoản chi", "Mã lịch", "Tên lịch hẹn", "Số tiền (VND)", "Trạng thái", "Ngày chi"],
+      ...expenses.map((ex) => [
+        SCOPE_LABELS[ex.scope],
+        ex.category,
+        ex.bookingShortCode ?? "",
+        ex.bookingTitle ?? "",
+        ex.amount,
+        ex.is_paid ? "Đã thanh toán" : "Chưa thanh toán",
+        ex.is_paid && ex.paid_at ? formatDateVN(ex.paid_at) : "",
+      ]),
+    ];
+
+    downloadCsv(`bao-cao-tai-chinh-${selectedMonth}.csv`, rows);
+    toast.success(`Đã xuất báo cáo tài chính tháng ${selectedMonth} (CSV chuẩn Excel).`);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
@@ -110,12 +145,18 @@ export function FinanceClient({
             Doanh thu thực tế chỉ ghi nhận các lịch đã chuyển sang trạng thái Hoàn thành
           </p>
         </div>
-        <Input
-          type="month"
-          className="w-44"
-          value={selectedMonth}
-          onChange={(e) => handleMonthChange(e.target.value)}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="month"
+            className="w-44"
+            value={selectedMonth}
+            onChange={(e) => handleMonthChange(e.target.value)}
+          />
+          <Button type="button" variant="outline" size="sm" onClick={handleExportCsv}>
+            <Download className="mr-1.5 h-4 w-4" />
+            Xuất CSV
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

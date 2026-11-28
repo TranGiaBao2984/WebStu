@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, AlertTriangle } from "lucide-react";
 import type { ScheduleSessionItem } from "@/features/bookings/queries";
 import {
   getDateKeyHCM,
@@ -16,6 +16,7 @@ import {
 import { BookingStatusBadge } from "./status-badge";
 import { vi } from "@/i18n/vi";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,49 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
     }
     return map;
   }, [sessions]);
+
+  const { conflictSessionIds, conflictPairs } = useMemo(() => {
+    const ids = new Set<string>();
+    const pairs: {
+      id: string;
+      dateLabel: string;
+      first: ScheduleSessionItem;
+      second: ScheduleSessionItem;
+    }[] = [];
+
+    for (const [, dayList] of sessionsByDay.entries()) {
+      if (dayList.length < 2) continue;
+      const sorted = [...dayList].sort(
+        (a, b) => new Date(a.startIso).getTime() - new Date(b.startIso).getTime()
+      );
+
+      for (let i = 0; i < sorted.length; i++) {
+        const a = sorted[i];
+        const aStart = new Date(a.startIso).getTime();
+        const aEnd = new Date(a.endIso).getTime();
+
+        for (let j = i + 1; j < sorted.length; j++) {
+          const b = sorted[j];
+          const bStart = new Date(b.startIso).getTime();
+          const bEnd = new Date(b.endIso).getTime();
+
+          if (bStart >= aEnd) break;
+          if (aStart < bEnd && bStart < aEnd) {
+            ids.add(a.id);
+            ids.add(b.id);
+            pairs.push({
+              id: `${a.id}-${b.id}`,
+              dateLabel: formatDateVN(a.startIso),
+              first: a,
+              second: b,
+            });
+          }
+        }
+      }
+    }
+
+    return { conflictSessionIds: ids, conflictPairs: pairs };
+  }, [sessionsByDay]);
 
   const weekDays = useMemo(() => getWeekDaysHCM(anchorDate), [anchorDate]);
   const monthCells = useMemo(() => getMonthGridHCM(anchorMonth), [anchorMonth]);
@@ -61,6 +105,39 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
   return (
     <div className="space-y-4">
+      {conflictPairs.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+          <div className="flex items-center gap-2 font-semibold text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              Phát hiện {conflictPairs.length} cặp ca chụp trùng khung giờ trong lịch làm việc:
+            </span>
+          </div>
+          <ul className="mt-1.5 space-y-1 pl-6 list-disc">
+            {conflictPairs.slice(0, 5).map((pair) => (
+              <li key={pair.id}>
+                <span className="font-semibold">{pair.dateLabel}:</span>{" "}
+                <Link
+                  href={`/bookings/${pair.first.bookingId}`}
+                  className="underline font-medium hover:text-primary"
+                >
+                  {pair.first.shortCode} ({formatTimeVN(pair.first.startIso)}–
+                  {formatTimeVN(pair.first.endIso)})
+                </Link>{" "}
+                trùng với{" "}
+                <Link
+                  href={`/bookings/${pair.second.bookingId}`}
+                  className="underline font-medium hover:text-primary"
+                >
+                  {pair.second.shortCode} ({formatTimeVN(pair.second.startIso)}–
+                  {formatTimeVN(pair.second.endIso)})
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button type="button" size="icon" variant="outline" onClick={handlePrev}>
@@ -123,25 +200,46 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                     <p className="py-3 text-center text-xs text-muted-foreground">—</p>
                   ) : (
                     <div className="space-y-2">
-                      {daySessions.map((s) => (
-                        <Link
-                          key={s.id}
-                          href={`/bookings/${s.bookingId}`}
-                          className="block rounded-lg border bg-primary/5 p-2 text-xs transition-colors hover:bg-primary/10"
-                        >
-                          <p className="font-bold text-primary">
-                            {formatTimeVN(s.startIso)} – {formatTimeVN(s.endIso)}
-                          </p>
-                          <p className="mt-0.5 line-clamp-1 font-semibold">{s.bookingTitle}</p>
-                          <p className="text-muted-foreground">{s.clientName}</p>
-                          {s.location && (
-                            <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                              <MapPin className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{s.location}</span>
-                            </p>
-                          )}
-                        </Link>
-                      ))}
+                      {daySessions.map((s) => {
+                        const hasConflict = conflictSessionIds.has(s.id);
+                        return (
+                          <Link
+                            key={s.id}
+                            href={`/bookings/${s.bookingId}`}
+                            className={cn(
+                              "block rounded-lg border p-2 text-xs transition-colors",
+                              hasConflict
+                                ? "border-amber-400 bg-amber-50/90 hover:bg-amber-100/80"
+                                : "bg-primary/5 hover:bg-primary/10"
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <p
+                                className={cn(
+                                  "font-bold",
+                                  hasConflict ? "text-amber-800" : "text-primary"
+                                )}
+                              >
+                                {formatTimeVN(s.startIso)} – {formatTimeVN(s.endIso)}
+                              </p>
+                              {hasConflict && (
+                                <AlertTriangle
+                                  className="h-3.5 w-3.5 shrink-0 text-amber-600"
+                                  aria-label="Trùng khung giờ"
+                                />
+                              )}
+                            </div>
+                            <p className="mt-0.5 line-clamp-1 font-semibold">{s.bookingTitle}</p>
+                            <p className="text-muted-foreground">{s.clientName}</p>
+                            {s.location && (
+                              <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                                <MapPin className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{s.location}</span>
+                              </p>
+                            )}
+                          </Link>
+                        );
+                      })}
                     </div>
                   )}
                 </CardContent>
@@ -180,16 +278,24 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                       </span>
                     </div>
                     <div className="space-y-1">
-                      {daySessions.map((s) => (
-                        <Link
-                          key={s.id}
-                          href={`/bookings/${s.bookingId}`}
-                          className="block truncate rounded bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground hover:opacity-90"
-                          title={`${formatTimeVN(s.startIso)} ${s.bookingTitle} - ${s.clientName}`}
-                        >
-                          {formatTimeVN(s.startIso)} {s.clientName}
-                        </Link>
-                      ))}
+                      {daySessions.map((s) => {
+                        const hasConflict = conflictSessionIds.has(s.id);
+                        return (
+                          <Link
+                            key={s.id}
+                            href={`/bookings/${s.bookingId}`}
+                            className={cn(
+                              "block truncate rounded px-1.5 py-0.5 text-xs font-medium hover:opacity-90",
+                              hasConflict
+                                ? "bg-amber-600 text-white"
+                                : "bg-primary text-primary-foreground"
+                            )}
+                            title={`${hasConflict ? "[TRÙNG GIỜ] " : ""}${formatTimeVN(s.startIso)} ${s.bookingTitle} - ${s.clientName}`}
+                          >
+                            {formatTimeVN(s.startIso)} {s.clientName}
+                          </Link>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -201,23 +307,38 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
       {/* Danh sách chi tiết các ca chụp để dễ bấm trên điện thoại */}
       <div className="space-y-2 pt-2">
-        {sessions.slice(0, 10).map((s) => (
-          <Link key={s.id} href={`/bookings/${s.bookingId}`} className="block">
-            <Card className="hover:border-primary/40">
-              <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                <div>
-                  <span className="font-semibold text-primary">
-                    {formatDateVN(s.startIso)} ({formatTimeVN(s.startIso)} –{" "}
-                    {formatTimeVN(s.endIso)})
-                  </span>
-                  <span className="mx-2 font-medium">{s.bookingTitle}</span>
-                  <span className="text-muted-foreground">• {s.clientName}</span>
-                </div>
-                <BookingStatusBadge status={s.bookingStatus} />
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
+        {sessions.slice(0, 10).map((s) => {
+          const hasConflict = conflictSessionIds.has(s.id);
+          return (
+            <Link key={s.id} href={`/bookings/${s.bookingId}`} className="block">
+              <Card
+                className={cn(
+                  "hover:border-primary/40",
+                  hasConflict && "border-amber-400 bg-amber-50/40"
+                )}
+              >
+                <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                  <div>
+                    <span className="font-semibold text-primary">
+                      {formatDateVN(s.startIso)} ({formatTimeVN(s.startIso)} –{" "}
+                      {formatTimeVN(s.endIso)})
+                    </span>
+                    <span className="mx-2 font-medium">{s.bookingTitle}</span>
+                    <span className="text-muted-foreground">• {s.clientName}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {hasConflict && (
+                      <Badge variant="outline" className="border-amber-400 bg-amber-100 text-amber-900">
+                        Trùng giờ
+                      </Badge>
+                    )}
+                    <BookingStatusBadge status={s.bookingStatus} />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

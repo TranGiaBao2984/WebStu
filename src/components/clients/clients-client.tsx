@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Search, Pencil, Trash2, ExternalLink, Repeat } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, ExternalLink, Repeat, Download } from "lucide-react";
 import { clientSchema, type ClientInput } from "@/features/clients/schema";
 import {
   createClientAction,
@@ -13,6 +13,8 @@ import {
 } from "@/features/clients/actions";
 import type { ClientWithStats } from "@/features/clients/queries";
 import { formatVND } from "@/lib/money";
+import { getDateKeyHCM } from "@/lib/date";
+import { downloadCsv } from "@/lib/csv";
 import { vi } from "@/i18n/vi";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -103,6 +105,29 @@ export function ClientsClient({
     router.push(`/clients?${params.toString()}`);
   };
 
+  const handleExportClientsCsv = () => {
+    if (initialClients.length === 0) {
+      toast.error("Chưa có dữ liệu khách hàng để xuất.");
+      return;
+    }
+
+    const rows: (string | number | null | undefined)[][] = [
+      ["Họ và tên", "Số điện thoại", "Nguồn khách", "Link mạng xã hội", "Số buổi chụp", "Tổng chi tiêu (VND)", "Phân loại"],
+      ...initialClients.map((c) => [
+        c.name,
+        c.phone ?? "",
+        c.source ?? "",
+        c.link ?? "",
+        c.sessionsCount,
+        c.totalSpent,
+        c.isReturning ? "Khách quay lại" : "Khách mới",
+      ]),
+    ];
+
+    downloadCsv(`data-khach-hang-${getDateKeyHCM()}.csv`, rows);
+    toast.success(`Đã xuất danh sách ${initialClients.length} khách hàng (CSV chuẩn Excel).`);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -121,10 +146,16 @@ export function ClientsClient({
           </Button>
         </form>
 
-        <Button onClick={openCreate}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          {vi.clients.addTitle}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={handleExportClientsCsv}>
+            <Download className="mr-1.5 h-4 w-4" />
+            Xuất CSV
+          </Button>
+          <Button onClick={openCreate}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            {vi.clients.addTitle}
+          </Button>
+        </div>
       </div>
 
       {showForm && (

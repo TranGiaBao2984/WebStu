@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Search,
   X,
+  MessageSquareText,
 } from "lucide-react";
 import {
   createAlbumAction,
@@ -62,6 +63,7 @@ export function AlbumsClient({
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const [bookingId, setBookingId] = useState("");
@@ -150,6 +152,31 @@ export function AlbumsClient({
     setCopiedId(album.id);
     toast.success("Đã sao chép đường dẫn chọn ảnh cho khách.");
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const copyZaloTemplate = async (album: AlbumWithBooking) => {
+    if (!album.share_token) return;
+    const url = `${window.location.origin}/album/${album.share_token}`;
+    const greeting = album.clientName ? `Chào ${album.clientName},` : "Chào bạn,";
+    const details: string[] = [];
+    if (album.max_selectable) {
+      details.push(`• Số lượng ảnh chọn retouch: tối đa ${album.max_selectable} ảnh`);
+    }
+    if (album.due_date) {
+      details.push(`• Hạn gửi chọn ảnh: ${formatDateVN(album.due_date)}`);
+    }
+
+    const message = [
+      `${greeting} Studio gửi bạn link chọn ảnh retouch cho bộ "${album.title}" nhé:`,
+      `👉 Link chọn ảnh: ${url}`,
+      ...details,
+      `Bạn mở link trên, bấm "Mở Google Drive" để xem ảnh gốc rồi nhập mã số ảnh bạn ưng ý giúp Studio nha!`,
+    ].join("\n");
+
+    await navigator.clipboard.writeText(message);
+    setCopiedMsgId(album.id);
+    toast.success("Đã chép mẫu tin nhắn gửi khách (Zalo/Messenger).");
+    setTimeout(() => setCopiedMsgId(null), 2000);
   };
 
   const copySelectedCodes = async (codes: string[]) => {
@@ -404,6 +431,26 @@ export function AlbumsClient({
                             <>
                               <Copy className="mr-1 h-3.5 w-3.5" />
                               Copy link khách
+                            </>
+                          )}
+                        </Button>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => copyZaloTemplate(album)}
+                          title="Chép sẵn nội dung tin nhắn kèm link để gửi Zalo/Messenger"
+                        >
+                          {copiedMsgId === album.id ? (
+                            <>
+                              <Check className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                              Đã chép mẫu
+                            </>
+                          ) : (
+                            <>
+                              <MessageSquareText className="mr-1 h-3.5 w-3.5" />
+                              Chép tin nhắn
                             </>
                           )}
                         </Button>
