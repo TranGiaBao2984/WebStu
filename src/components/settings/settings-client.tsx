@@ -1,10 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2, ShieldCheck } from "lucide-react";
+import { Plus, Trash2, ShieldCheck, DatabaseBackup } from "lucide-react";
 import {
   studioSettingsSchema,
   servicePackageSchema,
@@ -16,6 +16,7 @@ import {
   createServicePackageAction,
   toggleServicePackageActiveAction,
   deleteServicePackageAction,
+  exportFullStudioBackupAction,
 } from "@/features/settings/actions";
 import type { StudioSettingsRow, ServicePackageRow } from "@/features/settings/queries";
 import { formatVND } from "@/lib/money";
@@ -38,6 +39,7 @@ export function SettingsClient({
   const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
+  const [isBackingUp, setIsBackingUp] = useState(false);
 
   const studioForm = useForm<StudioSettingsInput>({
     resolver: zodResolver(studioSettingsSchema),
@@ -100,6 +102,31 @@ export function SettingsClient({
         router.refresh();
       }
     });
+  };
+
+  const handleDownloadBackup = async () => {
+    setIsBackingUp(true);
+    try {
+      const res = await exportFullStudioBackupAction();
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      const blob = new Blob([res.data.content], {
+        type: "application/json;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = res.data.filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(url);
+      toast.success(`Đã tải bản sao lưu ${res.data.filename}.`);
+    } finally {
+      setIsBackingUp(false);
+    }
   };
 
   return (
@@ -240,6 +267,29 @@ export function SettingsClient({
               ))}
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <DatabaseBackup className="h-5 w-5 text-primary" />
+            <span>Sao lưu dữ liệu Studio</span>
+          </CardTitle>
+          <CardDescription>
+            Tải toàn bộ dữ liệu khách hàng, lịch hẹn, thu chi, album và portfolio về máy tính dưới dạng tệp JSON dự phòng.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isBackingUp}
+            onClick={handleDownloadBackup}
+          >
+            <DatabaseBackup className="mr-1.5 h-4 w-4" />
+            {isBackingUp ? "Đang tạo bản sao lưu..." : "Tải bản sao lưu (.JSON)"}
+          </Button>
         </CardContent>
       </Card>
 

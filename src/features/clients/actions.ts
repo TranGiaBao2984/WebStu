@@ -85,6 +85,45 @@ export async function updateClientAction(
   return ok();
 }
 
+export async function anonymizeClientAction(id: string): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
+
+  const parsedId = uuidSchema.safeParse(id);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã khách hàng không hợp lệ.");
+  }
+
+  const shortSuffix = parsedId.data.slice(0, 6).toUpperCase();
+  const { error } = await ctx.supabase
+    .from("clients")
+    .update({
+      name: `Khách ẩn danh #${shortSuffix}`,
+      phone: null,
+      link: null,
+      source: null,
+    })
+    .eq("id", parsedId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
+
+  revalidatePath("/clients");
+  revalidatePath("/bookings");
+  revalidatePath("/dashboard");
+  return ok();
+}
+
 export async function deleteClientAction(id: string): Promise<ActionResult<void>> {
   let ctx;
   try {

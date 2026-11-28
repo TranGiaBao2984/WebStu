@@ -125,3 +125,80 @@ export async function deleteServicePackageAction(id: string): Promise<ActionResu
   revalidatePath("/bookings/new");
   return ok();
 }
+
+export async function exportFullStudioBackupAction(): Promise<
+  ActionResult<{ filename: string; content: string }>
+> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
+
+  const [
+    studioSettings,
+    servicePackages,
+    clients,
+    bookings,
+    bookingItems,
+    bookingSessions,
+    payments,
+    expenses,
+    bookingDocuments,
+    albums,
+    portfolioPhotos,
+  ] = await Promise.all([
+    ctx.supabase.from("studio_settings").select("*"),
+    ctx.supabase.from("service_packages").select("*"),
+    ctx.supabase.from("clients").select("*"),
+    ctx.supabase.from("bookings").select("*"),
+    ctx.supabase.from("booking_items").select("*"),
+    ctx.supabase.from("booking_sessions").select("*"),
+    ctx.supabase.from("payments").select("*"),
+    ctx.supabase.from("expenses").select("*"),
+    ctx.supabase.from("booking_documents").select("*"),
+    ctx.supabase.from("albums").select("*"),
+    ctx.supabase.from("portfolio_photos").select("*"),
+  ]);
+
+  const exportedAt = new Date().toISOString();
+  const payload = {
+    app: "framevis",
+    version: "1.0",
+    exported_at: exportedAt,
+    exported_by: ctx.user.email ?? ctx.user.id,
+    counts: {
+      clients: clients.data?.length ?? 0,
+      bookings: bookings.data?.length ?? 0,
+      booking_sessions: bookingSessions.data?.length ?? 0,
+      payments: payments.data?.length ?? 0,
+      expenses: expenses.data?.length ?? 0,
+      albums: albums.data?.length ?? 0,
+      portfolio_photos: portfolioPhotos.data?.length ?? 0,
+    },
+    data: {
+      studio_settings: studioSettings.data ?? [],
+      service_packages: servicePackages.data ?? [],
+      clients: clients.data ?? [],
+      bookings: bookings.data ?? [],
+      booking_items: bookingItems.data ?? [],
+      booking_sessions: bookingSessions.data ?? [],
+      payments: payments.data ?? [],
+      expenses: expenses.data ?? [],
+      booking_documents: bookingDocuments.data ?? [],
+      albums: albums.data ?? [],
+      portfolio_photos: portfolioPhotos.data ?? [],
+    },
+  };
+
+  return ok({
+    filename: `framevis-backup-${exportedAt.slice(0, 10)}.json`,
+    content: JSON.stringify(payload, null, 2),
+  });
+}

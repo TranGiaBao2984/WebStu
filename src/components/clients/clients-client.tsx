@@ -1,14 +1,26 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Search, Pencil, Trash2, ExternalLink, Repeat, Download } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  ExternalLink,
+  Repeat,
+  Download,
+  CalendarPlus,
+  UserX,
+} from "lucide-react";
 import { clientSchema, type ClientInput } from "@/features/clients/schema";
 import {
   createClientAction,
   updateClientAction,
+  anonymizeClientAction,
   deleteClientAction,
 } from "@/features/clients/actions";
 import type { ClientWithStats } from "@/features/clients/queries";
@@ -18,7 +30,7 @@ import { downloadCsv } from "@/lib/csv";
 import { vi } from "@/i18n/vi";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -76,6 +88,26 @@ export function ClientsClient({
     setEditingClient(null);
     form.reset({ name: "", phone: "", link: "", source: "" });
     router.refresh();
+  };
+
+  const handleAnonymize = async (client: ClientWithStats) => {
+    const confirmed = await confirm({
+      title: "Ẩn danh hóa dữ liệu khách hàng",
+      description: `Xóa toàn bộ thông tin định danh (họ tên thật, SĐT, link mạng xã hội) của "${client.name}" theo Nghị định 13/2023/NĐ-CP? Lịch sử doanh thu vẫn được giữ lại cho sổ kế toán.`,
+      confirmText: "Xác nhận ẩn danh",
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+
+    startTransition(async () => {
+      const res = await anonymizeClientAction(client.id);
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
+        toast.success("Đã ẩn danh hóa dữ liệu cá nhân của khách hàng.");
+        router.refresh();
+      }
+    });
   };
 
   const handleDelete = async (client: ClientWithStats) => {
@@ -246,79 +278,104 @@ export function ClientsClient({
         </Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {initialClients.map((client) => (
-            <Card key={client.id} className="transition-shadow hover:shadow-sm">
-              <CardContent className="flex flex-col justify-between gap-3 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">{client.name}</span>
-                      {client.isReturning && (
-                        <Badge className="gap-1 bg-primary/15 text-primary hover:bg-primary/20">
-                          <Repeat className="h-3 w-3" />
-                          {vi.clients.returningBadge}
-                        </Badge>
-                      )}
-                      {client.source && <Badge variant="outline">{client.source}</Badge>}
+          {initialClients.map((client) => {
+            const isAnonymized = client.name.startsWith("Khách ẩn danh");
+            return (
+              <Card key={client.id} className="transition-shadow hover:shadow-sm">
+                <CardContent className="flex flex-col justify-between gap-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{client.name}</span>
+                        {client.isReturning && (
+                          <Badge className="gap-1 bg-primary/15 text-primary hover:bg-primary/20">
+                            <Repeat className="h-3 w-3" />
+                            {vi.clients.returningBadge}
+                          </Badge>
+                        )}
+                        {client.source && <Badge variant="outline">{client.source}</Badge>}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {client.phone || "Chưa có SĐT"}
+                      </p>
                     </div>
-                    <p className="text-sm text-muted-foreground">
-                      {client.phone || "Chưa có SĐT"}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-1">
-                    {client.link && (
-                      <a
-                        href={client.link}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                        title="Mở trang cá nhân"
+                    <div className="flex items-center gap-1">
+                      {!isAnonymized && (
+                        <Link
+                          href={`/bookings/new?clientId=${client.id}`}
+                          className={buttonVariants({ variant: "secondary", size: "sm" })}
+                          title="Tạo lịch hẹn nhanh cho khách này"
+                        >
+                          <CalendarPlus className="mr-1 h-3.5 w-3.5" />
+                          Đặt lịch
+                        </Link>
+                      )}
+                      {client.link && (
+                        <a
+                          href={client.link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                          title="Mở trang cá nhân"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      )}
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEdit(client)}
+                        aria-label={vi.common.edit}
                       >
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
-                    )}
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => openEdit(client)}
-                      aria-label={vi.common.edit}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      disabled={isPending}
-                      onClick={() => handleDelete(client)}
-                      aria-label={vi.common.delete}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      {!isAnonymized && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={isPending}
+                          onClick={() => handleAnonymize(client)}
+                          title="Ẩn danh hóa dữ liệu (Nghị định 13)"
+                        >
+                          <UserX className="h-4 w-4 text-amber-600" />
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        disabled={isPending}
+                        onClick={() => handleDelete(client)}
+                        aria-label={vi.common.delete}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-2.5 text-sm">
-                  <div>
-                    <span className="block text-xs text-muted-foreground">
-                      {vi.clients.sessionsCount}
-                    </span>
-                    <span className="font-semibold">{client.sessionsCount} buổi</span>
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-2.5 text-sm">
+                    <div>
+                      <span className="block text-xs text-muted-foreground">
+                        {vi.clients.sessionsCount}
+                      </span>
+                      <span className="font-semibold">{client.sessionsCount} buổi</span>
+                    </div>
+                    <div>
+                      <span className="block text-xs text-muted-foreground">
+                        {vi.clients.totalSpent}
+                      </span>
+                      <span className="font-semibold text-primary">
+                        {formatVND(client.totalSpent)}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="block text-xs text-muted-foreground">
-                      {vi.clients.totalSpent}
-                    </span>
-                    <span className="font-semibold text-primary">
-                      {formatVND(client.totalSpent)}
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

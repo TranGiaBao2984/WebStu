@@ -7,6 +7,8 @@ import {
   ArrowDownLeft,
   Wallet,
   Images,
+  BellRing,
+  ArrowRight,
 } from "lucide-react";
 import { getDashboardSummary } from "@/features/dashboard/queries";
 import { formatVND } from "@/lib/money";
@@ -26,7 +28,7 @@ export default async function DashboardPage() {
   const currentMonthLabel = monthStart.slice(0, 7);
   const todayKey = getDateKeyHCM();
 
-  const { bookings, upcomingSessions, financeReport, albumsWaitingCount } =
+  const { bookings, upcomingSessions, financeReport, albumsWaitingCount, actionItems } =
     await getDashboardSummary(monthStart, todayKey);
 
   const report = financeReport ?? {
@@ -149,6 +151,49 @@ export default async function DashboardPage() {
           </Card>
         </Link>
       </div>
+
+      {/* Trung tâm nhắc việc & Cảnh báo vận hành */}
+      {actionItems.length > 0 && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+              <BellRing className="h-4 w-4 text-primary" />
+              <span>Cần xử lý ({actionItems.length})</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 pt-1">
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {actionItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="flex items-center justify-between gap-3 rounded-lg border bg-background p-3 text-xs transition-colors hover:border-primary/50"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          item.tone === "urgent"
+                            ? "bg-emerald-600"
+                            : item.tone === "warning"
+                            ? "bg-amber-500"
+                            : "bg-primary"
+                        }`}
+                      />
+                      <p className="truncate font-semibold text-foreground">{item.title}</p>
+                    </div>
+                    <p className="truncate text-muted-foreground">{item.detail}</p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-primary">
+                    {item.ctaLabel}
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Ca chụp hôm nay & sắp tới */}
       <Card>

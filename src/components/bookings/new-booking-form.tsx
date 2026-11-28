@@ -22,9 +22,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 export function NewBookingForm({
   clients,
   packages,
+  defaultClientId,
 }: {
   clients: Pick<ClientRow, "id" | "name" | "phone">[];
   packages: ServicePackageRow[];
+  defaultClientId?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -32,8 +34,8 @@ export function NewBookingForm({
   const form = useForm<CreateBookingInput>({
     resolver: zodResolver(createBookingSchema),
     defaultValues: {
-      client_mode: clients.length > 0 ? "existing" : "new",
-      client_id: "",
+      client_mode: defaultClientId || clients.length > 0 ? "existing" : "new",
+      client_id: defaultClientId ?? "",
       new_client_name: "",
       new_client_phone: "",
       new_client_source: "",

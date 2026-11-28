@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { calcPaidPercent } from "@/lib/money";
-import { parseTstzRange, getDateKeyHCM } from "@/lib/date";
+import { calcPaidPercent, formatVND } from "@/lib/money";
+import { parseTstzRange, getDateKeyHCM, formatDateVN } from "@/lib/date";
 import { getMonthlyFinanceReport, type FinanceMonthReport } from "@/features/finance/queries";
 import type { BookingStatusValue } from "@/features/bookings/schema";
 
@@ -25,6 +25,15 @@ export interface DashboardUpcomingSession {
   location: string | null;
 }
 
+export interface DashboardActionItem {
+  id: string;
+  tone: "urgent" | "warning" | "info";
+  title: string;
+  detail: string;
+  href: string;
+  ctaLabel: string;
+}
+
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null;
   return Array.isArray(val) ? (val[0] ?? null) : val;
@@ -35,6 +44,7 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
   upcomingSessions: DashboardUpcomingSession[];
   financeReport: FinanceMonthReport | null;
   albumsWaitingCount: number;
+  actionItems: DashboardActionItem[];
 }> {
   const supabase = await createClient();
 
@@ -43,7 +53,7 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     { data: finRows, error: fErr },
     { data: sessionRows, error: sErr },
     financeReport,
-    { count: albumsWaitingCount, error: aErr },
+    { data: albumRows, error: aErr },
   ] = await Promise.all([
     supabase
       .from("bookings")
@@ -59,8 +69,8 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     getMonthlyFinanceReport(monthStart),
     supabase
       .from("albums")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["client_done", "retouching"]),
+      .select("id, title, status, due_date")
+      .in("status", ["awaiting_client", "client_selecting", "client_done", "retouching"]),
   ]);
 
   if (bErr) throw new Error(bErr.message);
@@ -75,30 +85,54 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     }
   }
 
+  const actionItems: DashboardActionItem[] = [];
+
   const bookings: DashboardBookingCard[] = (bookingRows ?? []).map((row) => {
     const client = unwrapOne(row.clients as { name: string } | null);
     const total = Number(row.total_price ?? 0);
     const paid = paidMap.get(row.id) ?? 0;
+    const remaining = Math.max(0, total - paid);
+    const shortCode = `#${row.code.slice(-6)}`;
+    const clientName = client?.name ?? "Khách lẻ";
+
+    if (row.status === "completed" && remaining > 0) {
+      actionItems.push({
+        id: `debt-${row.id}`,
+        tone: "warning",
+        title: `Lịch hoàn thành còn nợ ${formatVND(remaining)}`,
+        detail: `${shortCode} • ${row.title} (${clientName})`,
+        href: `/bookings/${row.id}`,
+        ctaLabel: "Thu nốt",
+      });
+    }
 
     return {
       id: row.id,
-      shortCode: `#${row.code.slice(-6)}`,
+      shortCode,
       title: row.title,
       status: row.status,
       total_price: total,
-      clientName: client?.name ?? "Khách lẻ",
+      clientName,
       paidPercent: calcPaidPercent(paid, total),
     };
   });
 
   const upcomingSessions: DashboardUpcomingSession[] = [];
+  let todaySessionsCount = 0;
+
   for (const row of sessionRows ?? []) {
-    if (upcomingSessions.length >= 6) break;
     const parsed = parseTstzRange(row.during);
     if (!parsed) continue;
 
     const startIso = parsed.start.toISOString();
-    if (getDateKeyHCM(startIso) < todayKey) continue;
+    const sessionDay = getDateKeyHCM(startIso);
+    if (sessionDay < todayKey) continue;
+
+    if (sessionDay === todayKey) {
+      todaySessionsCount += 1;
+    }
+
+    if (upcomingSessions.length >= 6) continue;
 
     const b = unwrapOne(
       row.bookings as {
@@ -124,10 +158,52 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     });
   }
 
+  if (todaySessionsCount > 0) {
+    actionItems.unshift({
+      id: "today-sessions",
+      tone: "info",
+      title: `Hôm nay có ${todaySessionsCount} ca chụp`,
+      detail: "Kiểm tra giờ hẹn, địa điểm và nhân sự trước khi xuất phát",
+      href: "/bookings/schedule",
+      ctaLabel: "Xem lịch",
+    });
+  }
+
+  let albumsWaitingCount = 0;
+  for (const al of albumRows ?? []) {
+    if (al.status === "client_done" || al.status === "retouching") {
+      albumsWaitingCount += 1;
+    }
+    if (al.status === "client_done") {
+      actionItems.unshift({
+        id: `album-done-${al.id}`,
+        tone: "urgent",
+        title: `Khách đã chốt ảnh retouch: ${al.title}`,
+        detail: "Lấy danh sách mã ảnh và chuyển sang giai đoạn retouch",
+        href: "/albums",
+        ctaLabel: "Mở album",
+      });
+    } else if (
+      al.due_date &&
+      al.due_date < todayKey &&
+      (al.status === "awaiting_client" || al.status === "client_selecting")
+    ) {
+      actionItems.push({
+        id: `album-overdue-${al.id}`,
+        tone: "warning",
+        title: `Album quá hạn chọn ảnh (${formatDateVN(al.due_date)})`,
+        detail: al.title,
+        href: "/albums",
+        ctaLabel: "Nhắc khách",
+      });
+    }
+  }
+
   return {
     bookings,
     upcomingSessions,
     financeReport,
-    albumsWaitingCount: albumsWaitingCount ?? 0,
+    albumsWaitingCount,
+    actionItems: actionItems.slice(0, 6),
   };
 }
