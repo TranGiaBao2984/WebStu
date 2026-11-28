@@ -88,46 +88,46 @@ export function DashboardClient({
         </span>
       </div>
 
-      {/* Bố cục 2 cột chính giống image_4add68.jpg */}
+      {/* Bố cục 2 cột chính */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* CỘT TRÁI (7 cột): Hero Doanh thu + 2 Thẻ KPI + Ca chụp hôm nay & sắp tới */}
         <div className="space-y-5 lg:col-span-7">
-          {/* Thẻ Hero Tổng doanh thu tháng (Pastel Sky Blue giống image_4add68.jpg) */}
+          {/* Thẻ Hero Tổng doanh thu tháng (Chữ trắng trên nền xanh biển) */}
           <Link href="/finance" className="block group">
-            <div className="relative overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-r from-[#A6D1FA] via-[#8EC3F7] to-[#B7DCFC] p-6 text-[#142a42] shadow-[0_12px_28px_-10px_rgba(59,140,226,0.28)] transition-transform duration-200 group-hover:-translate-y-0.5 sm:p-7">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/25 blur-xl" />
+            <div className="relative overflow-hidden rounded-3xl border border-white/60 bg-gradient-to-r from-[#5CA6F0] via-[#4895E8] to-[#72B6F7] p-6 text-white shadow-[0_12px_28px_-10px_rgba(59,140,226,0.35)] transition-transform duration-200 group-hover:-translate-y-0.5 sm:p-7">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/20 blur-xl" />
 
               <div className="relative flex items-start justify-between gap-4">
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-[#1e3f63]">
+                  <p className="text-sm font-medium text-white/90">
                     Tổng doanh thu tháng {currentMonthLabel}
                   </p>
-                  <p className="text-3xl font-extrabold tracking-tight text-[#10253c] sm:text-4xl">
+                  <p className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
                     {formatVND(report.delivered_sales)}
                   </p>
                 </div>
 
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#4A9DEC] shadow-sm">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#3b8ce2] shadow-sm">
                   <Wallet className="h-6 w-6" />
                 </div>
               </div>
 
-              <div className="relative mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-[#142a42]/10 pt-3.5 text-xs text-[#1e3f63]">
+              <div className="relative mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-white/25 pt-3.5 text-xs text-white/90">
                 <span>
                   Thực thu tháng:{" "}
-                  <strong className="font-bold text-[#10253c]">
+                  <strong className="font-bold text-white">
                     {formatVND(report.cash_in)}
                   </strong>
                 </span>
                 <span>
                   Lợi nhuận ròng:{" "}
-                  <strong className="font-bold text-[#10253c]">
+                  <strong className="font-bold text-white">
                     {formatVND(report.net_profit ?? 0)}
                   </strong>
                 </span>
                 <span>
                   Khách còn nợ:{" "}
-                  <strong className="font-bold text-[#10253c]">
+                  <strong className="font-bold text-white">
                     {formatVND(report.customer_debt)}
                   </strong>
                 </span>
@@ -414,7 +414,7 @@ export function DashboardClient({
             </CardContent>
           </Card>
 
-          {/* Hạn giao ảnh & Hậu kỳ (nằm dưới Lịch tháng giống image_4add68.jpg) */}
+          {/* Hạn giao ảnh & Hậu kỳ */}
           <Card className="rounded-2xl border-white bg-white/85 backdrop-blur-xs shadow-[0_8px_24px_-6px_rgba(59,140,226,0.09)]">
             <CardHeader className="flex flex-row items-center justify-between p-5 pb-3">
               <CardTitle className="flex items-center gap-2 text-base font-bold text-[#142a42]">
@@ -478,11 +478,11 @@ export function DashboardClient({
             </CardContent>
           </Card>
 
-          {/* Thẻ Trạng thái vận hành / Cần lưu ý (Pastel Sky Blue giống image_4add68.jpg) */}
+          {/* Thẻ Trạng thái vận hành / Cần lưu ý (Chữ trắng trên nền xanh biển) */}
           {actionItems.length > 0 ? (
-            <div className="rounded-2xl border border-white/80 bg-gradient-to-r from-[#9ECDFB] via-[#88BFF8] to-[#AED7FC] p-5 text-[#142a42] shadow-[0_10px_24px_-8px_rgba(59,140,226,0.28)]">
-              <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1c426b]">
-                <BellRing className="h-4 w-4 text-[#2573c7]" />
+            <div className="rounded-2xl border border-white/60 bg-gradient-to-r from-[#5CA6F0] via-[#4895E8] to-[#72B6F7] p-5 text-white shadow-[0_10px_24px_-8px_rgba(59,140,226,0.35)]">
+              <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/95">
+                <BellRing className="h-4 w-4 text-white" />
                 <span>Cần lưu ý ({actionItems.length})</span>
               </div>
               <div className="space-y-2">
@@ -490,13 +490,13 @@ export function DashboardClient({
                   <Link
                     key={item.id}
                     href={item.href}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white/60 px-3 py-2 text-xs backdrop-blur-xs transition-colors hover:bg-white/85"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-white/20 px-3 py-2 text-xs backdrop-blur-xs transition-colors hover:bg-white/30"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-bold text-[#10253c]">{item.title}</p>
-                      <p className="truncate text-[#274b73]">{item.detail}</p>
+                      <p className="truncate font-bold text-white">{item.title}</p>
+                      <p className="truncate text-white/90">{item.detail}</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[#3b8ce2] px-2.5 py-1 text-[11px] font-bold text-white">
+                    <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#2E86DE]">
                       {item.ctaLabel}
                     </span>
                   </Link>
@@ -504,15 +504,15 @@ export function DashboardClient({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-white/80 bg-gradient-to-r from-[#9ECDFB] via-[#88BFF8] to-[#AED7FC] p-5 text-[#142a42] shadow-[0_10px_24px_-8px_rgba(59,140,226,0.28)]">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1c426b]">
-                <Sparkles className="h-4 w-4 text-[#2573c7]" />
+            <div className="rounded-2xl border border-white/60 bg-gradient-to-r from-[#5CA6F0] via-[#4895E8] to-[#72B6F7] p-5 text-white shadow-[0_10px_24px_-8px_rgba(59,140,226,0.35)]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/95">
+                <Sparkles className="h-4 w-4 text-white" />
                 <span>Trạng thái vận hành</span>
               </div>
-              <p className="mt-1.5 text-base font-extrabold text-[#10253c]">
+              <p className="mt-1.5 text-base font-extrabold text-white">
                 Mọi lịch chụp & công nợ đều ổn định
               </p>
-              <p className="mt-1 text-xs text-[#1e3f63]">
+              <p className="mt-1 text-xs text-white/90">
                 Không có album quá hạn hay công nợ tồn đọng cần xử lý gấp.
               </p>
             </div>
