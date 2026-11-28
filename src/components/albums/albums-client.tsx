@@ -23,6 +23,8 @@ import {
 import type { AlbumWithBooking, AlbumStatusValue } from "@/features/albums/queries";
 import type { BookingListItem } from "@/features/bookings/queries";
 import { formatDateVN } from "@/lib/date";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,11 +59,11 @@ export function AlbumsClient({
   bookings: BookingListItem[];
 }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // State tạo album + tìm kiếm lịch hẹn theo tên khách
   const [bookingId, setBookingId] = useState("");
   const [bookingQuery, setBookingQuery] = useState("");
   const [showBookingDropdown, setShowBookingDropdown] = useState(false);
@@ -71,7 +73,6 @@ export function AlbumsClient({
   const [maxSelectable, setMaxSelectable] = useState("20");
   const [dueDate, setDueDate] = useState("");
 
-  // State tìm kiếm & lọc danh sách album đã tạo
   const [albumSearch, setAlbumSearch] = useState("");
   const [albumStatusFilter, setAlbumStatusFilter] = useState<string>("all");
 
@@ -120,7 +121,6 @@ export function AlbumsClient({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      setNotice(null);
       const res = await createAlbumAction({
         booking_id: bookingId || undefined,
         title,
@@ -129,15 +129,15 @@ export function AlbumsClient({
         due_date: dueDate || undefined,
       });
 
-      if (res.error) {
-        setNotice({ type: "err", text: res.error });
+      if (!res.ok) {
+        toast.error(res.message);
       } else {
         setBookingId("");
         setBookingQuery("");
         setTitle("");
         setSourceRef("");
         setDueDate("");
-        setNotice({ type: "ok", text: "Đã tạo Album và sinh link chọn ảnh cho khách." });
+        toast.success("Đã tạo Album và sinh link chọn ảnh cho khách.");
         router.refresh();
       }
     });
@@ -148,17 +148,17 @@ export function AlbumsClient({
     const url = `${window.location.origin}/album/${album.share_token}`;
     await navigator.clipboard.writeText(url);
     setCopiedId(album.id);
+    toast.success("Đã sao chép đường dẫn chọn ảnh cho khách.");
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   const copySelectedCodes = async (codes: string[]) => {
     await navigator.clipboard.writeText(codes.join(", "));
-    setNotice({ type: "ok", text: `Đã sao chép ${codes.length} mã ảnh vào bộ nhớ tạm.` });
+    toast.success(`Đã sao chép ${codes.length} mã ảnh vào bộ nhớ tạm.`);
   };
 
   return (
     <div className="space-y-6">
-      {/* Form tạo album mới */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Tạo Album gửi khách chọn ảnh</CardTitle>
@@ -169,7 +169,6 @@ export function AlbumsClient({
         <CardContent>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              {/* Ô tìm kiếm & chọn lịch hẹn theo tên khách */}
               <div className="relative space-y-1.5">
                 <Label>Gắn với lịch hẹn (tìm tên khách, SĐT hoặc mã lịch)</Label>
                 <div className="relative">
@@ -199,7 +198,7 @@ export function AlbumsClient({
                 </div>
 
                 {showBookingDropdown && (
-                  <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg bg-background p-1 shadow-lg">
+                  <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border bg-background p-1 shadow-lg">
                     <button
                       type="button"
                       onMouseDown={() => {
@@ -289,19 +288,6 @@ export function AlbumsClient({
         </CardContent>
       </Card>
 
-      {notice && (
-        <div
-          className={
-            notice.type === "ok"
-              ? "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
-              : "rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
-          }
-        >
-          {notice.text}
-        </div>
-      )}
-
-      {/* Thanh tìm kiếm & lọc danh sách Album */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -336,7 +322,6 @@ export function AlbumsClient({
         </select>
       </div>
 
-      {/* Danh sách Album */}
       {filteredAlbums.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
@@ -376,11 +361,12 @@ export function AlbumsClient({
                       disabled={isPending}
                       onChange={(e) =>
                         startTransition(async () => {
-                          await updateAlbumStatusAction(
+                          const res = await updateAlbumStatusAction(
                             album.id,
                             e.target.value as AlbumStatusValue
                           );
-                          router.refresh();
+                          if (!res.ok) toast.error(res.message);
+                          else router.refresh();
                         })
                       }
                     >
@@ -439,18 +425,24 @@ export function AlbumsClient({
                       size="icon"
                       variant="ghost"
                       disabled={isPending}
-                      onClick={() =>
+                      onClick={async () => {
+                        const confirmed = await confirm({
+                          title: "Cấp lại link chia sẻ mới",
+                          description:
+                            "Tạo lại link mới sẽ làm vô hiệu hóa link cũ đã gửi cho khách và mở lại trạng thái chờ khách chọn. Tiếp tục?",
+                          confirmText: "Tạo link mới",
+                        });
+                        if (!confirmed) return;
                         startTransition(async () => {
-                          if (
-                            !window.confirm(
-                              "Tạo lại link mới sẽ làm vô hiệu hóa link cũ đã gửi cho khách. Tiếp tục?"
-                            )
-                          )
-                            return;
-                          await regenerateAlbumTokenAction(album.id);
-                          router.refresh();
-                        })
-                      }
+                          const res = await regenerateAlbumTokenAction(album.id);
+                          if (!res.ok) {
+                            toast.error(res.message);
+                          } else {
+                            toast.success("Đã cấp lại đường dẫn chia sẻ mới.");
+                            router.refresh();
+                          }
+                        });
+                      }}
                       title="Cấp lại link chia sẻ mới"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
@@ -461,20 +453,30 @@ export function AlbumsClient({
                       size="icon"
                       variant="ghost"
                       disabled={isPending}
-                      onClick={() =>
+                      onClick={async () => {
+                        const confirmed = await confirm({
+                          title: "Xóa Album",
+                          description: `Bạn có chắc muốn xóa album "${album.title}"?`,
+                          confirmText: "Xóa Album",
+                          variant: "destructive",
+                        });
+                        if (!confirmed) return;
                         startTransition(async () => {
-                          if (!window.confirm(`Xóa album "${album.title}"?`)) return;
-                          await deleteAlbumAction(album.id);
-                          router.refresh();
-                        })
-                      }
+                          const res = await deleteAlbumAction(album.id);
+                          if (!res.ok) {
+                            toast.error(res.message);
+                          } else {
+                            toast.success("Đã xóa Album.");
+                            router.refresh();
+                          }
+                        });
+                      }}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
                 </div>
 
-                {/* Danh sách mã ảnh khách đã gửi */}
                 <div className="rounded-lg bg-muted/50 p-3 text-sm">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-semibold text-muted-foreground">

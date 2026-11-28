@@ -1,8 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { fail, ok, type ActionResult } from "@/lib/action-result";
+import { defineAction, requireUser, UnauthorizedActionError } from "@/lib/auth";
+import { mapDbError } from "@/lib/db-errors";
+import { uuidSchema } from "@/lib/validation";
 import type { MainGroup } from "./types";
+import {
+  deletePortfolioAlbumSchema,
+  renamePortfolioAlbumSchema,
+  reorderPortfolioPhotosSchema,
+  savePortfolioAlbumLinkSchema,
+  savePortfolioPhotoSchema,
+  type SavePortfolioAlbumLinkInput,
+  type SavePortfolioPhotoInput,
+} from "./schema";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
@@ -63,33 +75,36 @@ function revalidatePortfolioRoutes() {
 
 export async function uploadPortfolioImageAction(
   formData: FormData
-): Promise<{ url: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+): Promise<ActionResult<{ url: string }>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  const file = formData.get("file") as File | null;
-  if (!file || file.size === 0) {
-    throw new Error("Không tìm thấy file ảnh hợp lệ.");
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return fail("VALIDATION_ERROR", "Không tìm thấy tệp ảnh hợp lệ.");
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
-    throw new Error("Dung lượng ảnh vượt quá giới hạn 5MB.");
+    return fail("VALIDATION_ERROR", "Dung lượng ảnh vượt quá giới hạn 5MB.");
   }
 
   if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    throw new Error("Chỉ chấp nhận định dạng ảnh JPG, PNG, WEBP hoặc AVIF.");
+    return fail("VALIDATION_ERROR", "Chỉ chấp nhận định dạng ảnh JPG, PNG, WEBP hoặc AVIF.");
   }
 
   const arrayBuffer = await file.arrayBuffer();
   const headerBytes = new Uint8Array(arrayBuffer.slice(0, 16));
   if (!hasValidImageSignature(headerBytes, file.type)) {
-    throw new Error("Nội dung tệp không khớp với định dạng ảnh hợp lệ.");
+    return fail("VALIDATION_ERROR", "Nội dung tệp không khớp với định dạng ảnh hợp lệ.");
   }
 
   const extMap: Record<string, string> = {
@@ -107,7 +122,7 @@ export async function uploadPortfolioImageAction(
     .slice(0, 40);
   const filePath = `${Date.now()}-${safeName || "photo"}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage
+  const { error: uploadError } = await ctx.supabase.storage
     .from("portfolio")
     .upload(filePath, arrayBuffer, {
       contentType: file.type,
@@ -116,295 +131,277 @@ export async function uploadPortfolioImageAction(
     });
 
   if (uploadError) {
-    throw new Error(`Upload ảnh thất bại: ${uploadError.message}`);
+    console.error("[STORAGE_UPLOAD_ERROR]", uploadError);
+    return fail("DB_ERROR", "Tải ảnh lên kho lưu trữ thất bại. Vui lòng thử lại.");
   }
 
-  const { data: publicData } = supabase.storage
+  const { data: publicData } = ctx.supabase.storage
     .from("portfolio")
     .getPublicUrl(filePath);
 
-  return { url: publicData.publicUrl };
+  return ok({ url: publicData.publicUrl });
 }
 
-export async function savePortfolioPhotoAction(input: {
-  id?: string;
-  group_name: MainGroup;
-  album_name: string;
-  title?: string;
-  image_url: string;
-  sort_order?: number;
-}): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export const savePortfolioPhotoAction = defineAction<SavePortfolioPhotoInput, void>(
+  savePortfolioPhotoSchema,
+  async (input, { supabase }) => {
+    const cleanTitle = (input.title?.trim() || input.album_name).normalize("NFC");
 
-  if (!user) {
-    throw new Error("Bạn không có quyền thực hiện thao tác này.");
-  }
+    if (input.id) {
+      const updatePayload: {
+        group_name: MainGroup;
+        album_name: string;
+        title: string;
+        image_url: string;
+        sort_order?: number;
+      } = {
+        group_name: input.group_name,
+        album_name: input.album_name,
+        title: cleanTitle,
+        image_url: input.image_url,
+      };
+      if (typeof input.sort_order === "number") {
+        updatePayload.sort_order = input.sort_order;
+      }
 
-  const cleanUrl = input.image_url.trim();
-  if (!cleanUrl.startsWith("https://")) {
-    throw new Error("Đường dẫn ảnh phải sử dụng giao thức bảo mật HTTPS.");
-  }
-
-  const cleanAlbum = input.album_name.trim().normalize("NFC");
-  if (!cleanAlbum) {
-    throw new Error("Vui lòng nhập tên Album.");
-  }
-
-  const cleanTitle = (input.title?.trim() || cleanAlbum).normalize("NFC");
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any;
-
-  if (input.id) {
-    const updatePayload: Record<string, unknown> = {
-      group_name: input.group_name,
-      album_name: cleanAlbum,
-      title: cleanTitle,
-      image_url: cleanUrl,
-    };
-    if (typeof input.sort_order === "number") {
-      updatePayload.sort_order = input.sort_order;
-    }
-
-    const { error } = await db
-      .from("portfolio_photos")
-      .update(updatePayload)
-      .eq("id", input.id);
-    if (error) throw new Error(error.message);
-  } else {
-    let nextOrder = typeof input.sort_order === "number" ? input.sort_order : 0;
-    if (typeof input.sort_order !== "number") {
-      const { data: maxRow } = await db
+      const { error } = await supabase
         .from("portfolio_photos")
-        .select("sort_order")
-        .eq("group_name", input.group_name)
-        .eq("album_name", cleanAlbum)
-        .order("sort_order", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .update(updatePayload)
+        .eq("id", input.id);
 
-      nextOrder = typeof maxRow?.sort_order === "number" ? maxRow.sort_order + 1 : 0;
+      if (error) {
+        return fail("DB_ERROR", mapDbError(error));
+      }
+    } else {
+      let nextOrder = typeof input.sort_order === "number" ? input.sort_order : 0;
+      if (typeof input.sort_order !== "number") {
+        const { data: maxRow } = await supabase
+          .from("portfolio_photos")
+          .select("sort_order")
+          .eq("group_name", input.group_name)
+          .eq("album_name", input.album_name)
+          .order("sort_order", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        nextOrder = typeof maxRow?.sort_order === "number" ? maxRow.sort_order + 1 : 0;
+      }
+
+      const { error } = await supabase.from("portfolio_photos").insert({
+        group_name: input.group_name,
+        album_name: input.album_name,
+        title: cleanTitle,
+        image_url: input.image_url,
+        sort_order: nextOrder,
+      });
+
+      if (error) {
+        return fail("DB_ERROR", mapDbError(error));
+      }
     }
 
-    const { error } = await db.from("portfolio_photos").insert({
-      group_name: input.group_name,
-      album_name: cleanAlbum,
-      title: cleanTitle,
-      image_url: cleanUrl,
-      sort_order: nextOrder,
-    });
-    if (error) throw new Error(error.message);
+    revalidatePortfolioRoutes();
+    return ok();
   }
+);
 
-  revalidatePortfolioRoutes();
-}
-
-export async function savePortfolioAlbumLinkAction(input: {
-  group_name: MainGroup;
-  album_name: string;
-  external_url: string;
-}): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Bạn không có quyền thực hiện thao tác này.");
-  }
-
-  const cleanAlbum = input.album_name.trim().normalize("NFC");
-  if (!cleanAlbum) {
-    throw new Error("Tên Album không hợp lệ.");
-  }
-
-  let cleanUrl: string | null = input.external_url.trim();
-  if (cleanUrl) {
-    if (!/^https?:\/\//i.test(cleanUrl)) {
-      cleanUrl = `https://${cleanUrl}`;
-    }
-    try {
-      new URL(cleanUrl);
-    } catch {
-      throw new Error("Đường dẫn link Album không đúng định dạng URL.");
-    }
-  } else {
-    cleanUrl = null;
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any)
-    .from("portfolio_albums")
-    .upsert(
+export const savePortfolioAlbumLinkAction = defineAction<SavePortfolioAlbumLinkInput, void>(
+  savePortfolioAlbumLinkSchema,
+  async (input, { supabase }) => {
+    const { error } = await supabase.from("portfolio_albums").upsert(
       {
         group_name: input.group_name,
-        album_name: cleanAlbum,
-        external_url: cleanUrl,
+        album_name: input.album_name,
+        external_url: input.external_url || null,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "group_name,album_name" }
     );
 
-  if (error) {
-    throw new Error(`Không thể lưu link Album: ${error.message}`);
+    if (error) {
+      return fail("DB_ERROR", mapDbError(error));
+    }
+
+    revalidatePortfolioRoutes();
+    return ok();
+  }
+);
+
+export const reorderPortfolioPhotosAction = defineAction<string[], void>(
+  reorderPortfolioPhotosSchema,
+  async (orderedIds, { supabase }) => {
+    const results = await Promise.all(
+      orderedIds.map((id, index) =>
+        supabase
+          .from("portfolio_photos")
+          .update({ sort_order: index })
+          .eq("id", id)
+      )
+    );
+
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      return fail("DB_ERROR", mapDbError(failed.error));
+    }
+
+    revalidatePortfolioRoutes();
+    return ok();
+  }
+);
+
+export async function deletePortfolioPhotoAction(id: string): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  revalidatePortfolioRoutes();
-}
-
-export async function reorderPortfolioPhotosAction(
-  orderedIds: string[]
-): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Bạn không có quyền sắp xếp ảnh.");
+  const parsedId = uuidSchema.safeParse(id);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã ảnh không hợp lệ.");
   }
 
-  if (!orderedIds.length) return;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any;
-
-  const results = await Promise.all(
-    orderedIds.map((id, index) =>
-      db
-        .from("portfolio_photos")
-        .update({ sort_order: index })
-        .eq("id", id)
-    )
-  );
-
-  const failed = results.find((r) => r.error);
-  if (failed?.error) {
-    throw new Error(`Không thể lưu thứ tự ảnh: ${failed.error.message}`);
-  }
-
-  revalidatePortfolioRoutes();
-}
-
-export async function deletePortfolioPhotoAction(id: string): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Bạn không có quyền thực hiện thao tác này.");
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any;
-
-  const { data: existing } = await db
+  const { data: existing } = await ctx.supabase
     .from("portfolio_photos")
     .select("image_url")
-    .eq("id", id)
-    .single();
+    .eq("id", parsedId.data)
+    .maybeSingle();
 
-  const { error } = await db.from("portfolio_photos").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  const { error } = await ctx.supabase
+    .from("portfolio_photos")
+    .delete()
+    .eq("id", parsedId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
   if (existing?.image_url) {
     const storagePath = extractStoragePath(String(existing.image_url));
     if (storagePath) {
-      await supabase.storage.from("portfolio").remove([storagePath]);
+      await ctx.supabase.storage.from("portfolio").remove([storagePath]);
     }
   }
 
   revalidatePortfolioRoutes();
+  return ok();
 }
 
 export async function renamePortfolioAlbumAction(
   groupName: MainGroup,
   oldAlbumName: string,
   newAlbumName: string
-): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Bạn không có quyền thực hiện thao tác này.");
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  const cleanNewName = newAlbumName.trim().normalize("NFC");
-  if (!cleanNewName) {
-    throw new Error("Tên album mới không được để trống.");
+  const parsed = renamePortfolioAlbumSchema.safeParse({
+    groupName,
+    oldAlbumName,
+    newAlbumName,
+  });
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Tên album không hợp lệ."
+    );
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any;
-  const oldNormalized = oldAlbumName.normalize("NFC");
-
-  const { error } = await db
+  const { error } = await ctx.supabase
     .from("portfolio_photos")
-    .update({ album_name: cleanNewName, title: cleanNewName })
-    .eq("group_name", groupName)
-    .eq("album_name", oldNormalized);
+    .update({
+      album_name: parsed.data.newAlbumName,
+      title: parsed.data.newAlbumName,
+    })
+    .eq("group_name", parsed.data.groupName)
+    .eq("album_name", parsed.data.oldAlbumName);
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
-  await db
+  await ctx.supabase
     .from("portfolio_albums")
-    .update({ album_name: cleanNewName })
-    .eq("group_name", groupName)
-    .eq("album_name", oldNormalized);
+    .update({ album_name: parsed.data.newAlbumName })
+    .eq("group_name", parsed.data.groupName)
+    .eq("album_name", parsed.data.oldAlbumName);
 
   revalidatePortfolioRoutes();
+  return ok();
 }
 
 export async function deletePortfolioAlbumAction(
   groupName: MainGroup,
   albumName: string
-): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Bạn không có quyền thực hiện thao tác này.");
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any;
-  const normalizedAlbum = albumName.normalize("NFC");
+  const parsed = deletePortfolioAlbumSchema.safeParse({
+    groupName,
+    albumName,
+  });
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Tên album không hợp lệ."
+    );
+  }
 
-  const { data: existingRows } = await db
+  const { data: existingRows } = await ctx.supabase
     .from("portfolio_photos")
     .select("image_url")
-    .eq("group_name", groupName)
-    .eq("album_name", normalizedAlbum);
+    .eq("group_name", parsed.data.groupName)
+    .eq("album_name", parsed.data.albumName);
 
-  const { error } = await db
+  const { error } = await ctx.supabase
     .from("portfolio_photos")
     .delete()
-    .eq("group_name", groupName)
-    .eq("album_name", normalizedAlbum);
+    .eq("group_name", parsed.data.groupName)
+    .eq("album_name", parsed.data.albumName);
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
-  await db
+  await ctx.supabase
     .from("portfolio_albums")
     .delete()
-    .eq("group_name", groupName)
-    .eq("album_name", normalizedAlbum);
+    .eq("group_name", parsed.data.groupName)
+    .eq("album_name", parsed.data.albumName);
 
-  const pathsToRemove = ((existingRows as { image_url: string }[]) ?? [])
+  const pathsToRemove = (existingRows ?? [])
     .map((r) => extractStoragePath(r.image_url))
     .filter((p): p is string => Boolean(p));
 
   if (pathsToRemove.length > 0) {
-    await supabase.storage.from("portfolio").remove(pathsToRemove);
+    await ctx.supabase.storage.from("portfolio").remove(pathsToRemove);
   }
 
   revalidatePortfolioRoutes();
+  return ok();
 }

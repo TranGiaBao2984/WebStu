@@ -14,6 +14,8 @@ import {
 import type { ClientWithStats } from "@/features/clients/queries";
 import { formatVND } from "@/lib/money";
 import { vi } from "@/i18n/vi";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,10 +30,11 @@ export function ClientsClient({
   initialSearch: string;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [showForm, setShowForm] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientWithStats | null>(null);
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const form = useForm<ClientInput>({
@@ -43,7 +46,6 @@ export function ClientsClient({
     setEditingClient(null);
     form.reset({ name: "", phone: "", link: "", source: "" });
     setShowForm(true);
-    setNotice(null);
   };
 
   const openEdit = (c: ClientWithStats) => {
@@ -55,42 +57,40 @@ export function ClientsClient({
       source: c.source ?? "",
     });
     setShowForm(true);
-    setNotice(null);
   };
 
   const onSubmit = async (values: ClientInput) => {
-    setNotice(null);
     const res = editingClient
       ? await updateClientAction(editingClient.id, values)
       : await createClientAction(values);
 
-    if (res.error) {
-      setNotice({ type: "err", text: res.error });
+    if (!res.ok) {
+      toast.error(res.message);
       return;
     }
 
-    setNotice({
-      type: "ok",
-      text: editingClient ? vi.clients.updated : vi.clients.created,
-    });
+    toast.success(editingClient ? vi.clients.updated : vi.clients.created);
     setShowForm(false);
     setEditingClient(null);
     form.reset({ name: "", phone: "", link: "", source: "" });
     router.refresh();
   };
 
-  const handleDelete = (client: ClientWithStats) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa khách hàng "${client.name}" không?`)) {
-      return;
-    }
+  const handleDelete = async (client: ClientWithStats) => {
+    const confirmed = await confirm({
+      title: "Xóa khách hàng",
+      description: `Bạn có chắc muốn xóa khách hàng "${client.name}" không?`,
+      confirmText: "Xóa khách hàng",
+      variant: "destructive",
+    });
+    if (!confirmed) return;
 
     startTransition(async () => {
-      setNotice(null);
       const res = await deleteClientAction(client.id);
-      if (res.error) {
-        setNotice({ type: "err", text: res.error });
+      if (!res.ok) {
+        toast.error(res.message);
       } else {
-        setNotice({ type: "ok", text: vi.clients.deleted });
+        toast.success(vi.clients.deleted);
         router.refresh();
       }
     });
@@ -126,18 +126,6 @@ export function ClientsClient({
           {vi.clients.addTitle}
         </Button>
       </div>
-
-      {notice && (
-        <div
-          className={
-            notice.type === "ok"
-              ? "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
-              : "rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
-          }
-        >
-          {notice.text}
-        </div>
-      )}
 
       {showForm && (
         <Card className="border-primary/40">
@@ -193,6 +181,9 @@ export function ClientsClient({
                     placeholder={vi.clients.linkPlaceholder}
                     {...form.register("link")}
                   />
+                  {form.formState.errors.link && (
+                    <p className="text-xs text-destructive">{form.formState.errors.link.message}</p>
+                  )}
                 </div>
               </div>
 

@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { fail, ok, type ActionResult } from "@/lib/action-result";
+import { requireUser, UnauthorizedActionError } from "@/lib/auth";
+import { mapDbError } from "@/lib/db-errors";
+import { uuidSchema } from "@/lib/validation";
 import { getBookingDetail } from "@/features/bookings/queries";
 import { getStudioSettings } from "@/features/settings/queries";
 import type { Json } from "@/types/database";
-import type { BookingDocumentRow, DocumentSnapshot } from "./queries";
+import type { DocumentSnapshot } from "./queries";
 
 async function buildSnapshotPayload(bookingId: string): Promise<DocumentSnapshot | null> {
   const [detail, studio] = await Promise.all([
@@ -53,107 +56,126 @@ async function buildSnapshotPayload(bookingId: string): Promise<DocumentSnapshot
   };
 }
 
-export async function openOrCreateBookingDocumentAction(
-  bookingId: string
-): Promise<{ error?: string; document?: BookingDocumentRow }> {
-  if (!bookingId) return { error: "Không xác định được lịch hẹn." };
-
-  const supabase = await createClient();
-
-  const { data: existing } = await supabase
-    .from("booking_documents")
-    .select("*")
-    .eq("booking_id", bookingId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (existing) {
-    return { document: existing };
-  }
-
-  const snapshot = await buildSnapshotPayload(bookingId);
-  if (!snapshot) return { error: "Không tìm thấy dữ liệu lịch hẹn." };
-
-  const docCode = `PXN-${snapshot.booking.code.slice(-6)}-${Date.now().toString().slice(-4)}`;
-
-  const { data: created, error } = await supabase
-    .from("booking_documents")
-    .insert({
-      code: docCode,
-      booking_id: bookingId,
-      snapshot: snapshot as unknown as Json,
-      synced_at: new Date().toISOString(),
-    })
-    .select("*")
-    .single();
-
-  if (error) return { error: error.message };
-
-  revalidatePath("/bookings");
-  revalidatePath(`/bookings/${bookingId}`);
-  return { document: created };
-}
-
 export async function createBookingDocumentAction(
   bookingId: string
-): Promise<{ error?: string; document?: BookingDocumentRow }> {
-  if (!bookingId) return { error: "Vui lòng chọn lịch hẹn cần xuất phiếu." };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
 
-  const snapshot = await buildSnapshotPayload(bookingId);
-  if (!snapshot) return { error: "Không tìm thấy dữ liệu lịch hẹn." };
+  const parsedBookingId = uuidSchema.safeParse(bookingId);
+  if (!parsedBookingId.success) {
+    return fail("VALIDATION_ERROR", "Vui lòng chọn lịch hẹn cần xuất phiếu.");
+  }
 
-  const supabase = await createClient();
+  const snapshot = await buildSnapshotPayload(parsedBookingId.data);
+  if (!snapshot) {
+    return fail("NOT_FOUND", "Không tìm thấy dữ liệu lịch hẹn.");
+  }
+
   const docCode = `PXN-${snapshot.booking.code.slice(-6)}-${Date.now().toString().slice(-4)}`;
 
-  const { data: created, error } = await supabase
-    .from("booking_documents")
-    .insert({
-      code: docCode,
-      booking_id: bookingId,
-      snapshot: snapshot as unknown as Json,
-      synced_at: new Date().toISOString(),
-    })
-    .select("*")
-    .single();
+  const { error } = await ctx.supabase.from("booking_documents").insert({
+    code: docCode,
+    booking_id: parsedBookingId.data,
+    snapshot: snapshot as unknown as Json,
+    synced_at: new Date().toISOString(),
+  });
 
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
+  revalidatePath("/bookings/documents");
   revalidatePath("/bookings");
-  revalidatePath(`/bookings/${bookingId}`);
-  return { document: created };
+  revalidatePath(`/bookings/${parsedBookingId.data}`);
+  return ok();
 }
 
 export async function syncBookingDocumentAction(
   docId: string,
   bookingId: string
-): Promise<{ error?: string; document?: BookingDocumentRow }> {
-  const snapshot = await buildSnapshotPayload(bookingId);
-  if (!snapshot) return { error: "Lịch hẹn gốc đã bị xóa nên không thể đồng bộ." };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
 
-  const supabase = await createClient();
-  const { data: updated, error } = await supabase
+  const parsedDocId = uuidSchema.safeParse(docId);
+  const parsedBookingId = uuidSchema.safeParse(bookingId);
+  if (!parsedDocId.success || !parsedBookingId.success) {
+    return fail("VALIDATION_ERROR", "Mã phiếu xác nhận hoặc lịch hẹn không hợp lệ.");
+  }
+
+  const snapshot = await buildSnapshotPayload(parsedBookingId.data);
+  if (!snapshot) {
+    return fail("NOT_FOUND", "Lịch hẹn gốc đã bị xóa nên không thể đồng bộ.");
+  }
+
+  const { error } = await ctx.supabase
     .from("booking_documents")
     .update({
       snapshot: snapshot as unknown as Json,
       synced_at: new Date().toISOString(),
     })
-    .eq("id", docId)
-    .select("*")
-    .single();
+    .eq("id", parsedDocId.data)
+    .eq("booking_id", parsedBookingId.data);
 
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
+  revalidatePath("/bookings/documents");
   revalidatePath("/bookings");
-  revalidatePath(`/bookings/${bookingId}`);
-  return { document: updated };
+  revalidatePath(`/bookings/${parsedBookingId.data}`);
+  return ok();
 }
 
-export async function deleteBookingDocumentAction(docId: string): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("booking_documents").delete().eq("id", docId);
-  if (error) return { error: error.message };
+export async function deleteBookingDocumentAction(
+  docId: string
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
 
+  const parsedDocId = uuidSchema.safeParse(docId);
+  if (!parsedDocId.success) {
+    return fail("VALIDATION_ERROR", "Mã phiếu xác nhận không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
+    .from("booking_documents")
+    .delete()
+    .eq("id", parsedDocId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
+
+  revalidatePath("/bookings/documents");
   revalidatePath("/bookings");
-  return {};
+  return ok();
 }

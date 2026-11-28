@@ -1,7 +1,41 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicAlbumByToken } from "@/features/albums/queries";
 import { PublicAlbumClient } from "@/components/albums/public-album-client";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  const album = await getPublicAlbumByToken(token);
+
+  if (!album) {
+    return {
+      title: "Không tìm thấy album chọn ảnh",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const title = `Chọn ảnh: ${album.title} | ${album.studio_name}`;
+  const description = album.client_name
+    ? `Cổng chọn ảnh retouch dành riêng cho khách hàng ${album.client_name} tại ${album.studio_name}.`
+    : `Cổng chọn ảnh retouch trực tuyến của ${album.studio_name}.`;
+
+  return {
+    title,
+    description,
+    robots: { index: false, follow: false },
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      locale: "vi_VN",
+    },
+  };
+}
 
 export default async function PublicAlbumPage({
   params,

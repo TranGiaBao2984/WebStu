@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Printer, RefreshCw, X } from "lucide-react";
 import type { BookingDocumentRow, DocumentSnapshot } from "@/features/documents/queries";
 import { formatVND } from "@/lib/money";
@@ -18,16 +20,26 @@ export function BookingDocumentModal({
   onClose: () => void;
 }) {
   const activeSnap = document.snapshot as unknown as DocumentSnapshot;
-  if (!activeSnap) return null;
 
-  return (
+  useEffect(() => {
+    const body = globalThis.document?.body;
+    if (!body) return;
+    body.setAttribute("data-printing-modal", "true");
+    return () => {
+      body.removeAttribute("data-printing-modal");
+    };
+  }, []);
+
+  if (!activeSnap || typeof globalThis.document === "undefined") return null;
+
+  return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs print:static print:bg-transparent print:p-0"
+      className="print-modal-root fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs print:static print:bg-transparent print:p-0"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border bg-background p-6 shadow-2xl print:max-h-none print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border bg-background p-6 shadow-2xl print:max-h-none print:w-full print:max-w-none print:overflow-visible print:rounded-none print:border-none print:p-0 print:shadow-none"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3 print:hidden">
           <span className="text-sm font-semibold text-muted-foreground">
@@ -169,6 +181,7 @@ export function BookingDocumentModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    globalThis.document.body
   );
 }

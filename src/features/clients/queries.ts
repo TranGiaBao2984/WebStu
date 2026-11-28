@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { sanitizePostgrestSearch } from "@/lib/validation";
 import type { Database } from "@/types/database";
 
 export type ClientRow = Database["public"]["Tables"]["clients"]["Row"];
@@ -17,9 +18,14 @@ export async function listClientsWithStats(search?: string): Promise<ClientWithS
     .select("*")
     .order("created_at", { ascending: false });
 
-  const cleanSearch = search?.trim();
+  const cleanSearch = search ? sanitizePostgrestSearch(search) : "";
   if (cleanSearch) {
-    query = query.or(`name.ilike.%${cleanSearch}%,phone.eq.${cleanSearch}`);
+    const digitsOnly = cleanSearch.replace(/\D/g, "");
+    if (digitsOnly.length >= 3) {
+      query = query.or(`name.ilike.%${cleanSearch}%,phone.ilike.%${digitsOnly}%`);
+    } else {
+      query = query.ilike("name", `%${cleanSearch}%`);
+    }
   }
 
   const [{ data: clients, error: clientErr }, { data: bookings, error: bookErr }] =

@@ -79,7 +79,7 @@ export function AlbumDetailClient({
 
         <Link
           href="/customer"
-          className="[font-family:var(--font-customer-serif),serif] text-sm sm:text-lg md:text-2xl tracking-[0.1em] sm:tracking-[0.14em] uppercase text-center truncate"
+          className="[font-family:var(--font-customer-serif),serif] text-sm sm:text-lg md:text-2xl tracking-widest sm:tracking-[0.14em] uppercase text-center truncate"
         >
           {"NI'S IMAGES"}
         </Link>
@@ -121,7 +121,7 @@ export function AlbumDetailClient({
               <div
                 key={photo.id}
                 onClick={() => setLightboxIndex(index)}
-                className="group relative aspect-[2/3] overflow-hidden bg-[#1f1b16] cursor-pointer"
+                className="group relative aspect-2/3 overflow-hidden bg-[#1f1b16] cursor-pointer"
               >
                 <Image
                   src={photo.image_url}
@@ -132,7 +132,7 @@ export function AlbumDetailClient({
                   quality={82}
                   className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 />
-                <div className="absolute inset-0 z-10 bg-gradient-to-t from-[#171410]/80 via-transparent to-transparent opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3 sm:p-6">
+                <div className="absolute inset-0 z-10 bg-linear-to-t from-[#171410]/80 via-transparent to-transparent opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3 sm:p-6">
                   <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.15em] text-[#a39e93]">
                     {String(index + 1).padStart(2, "0")} /{" "}
                     {String(albumPhotos.length).padStart(2, "0")}

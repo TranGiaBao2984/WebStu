@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2, ShieldCheck } from "lucide-react";
@@ -19,6 +20,7 @@ import {
 import type { StudioSettingsRow, ServicePackageRow } from "@/features/settings/queries";
 import { formatVND } from "@/lib/money";
 import { vi } from "@/i18n/vi";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,8 +35,8 @@ export function SettingsClient({
   initialSettings: StudioSettingsRow | null;
   initialPackages: ServicePackageRow[];
 }) {
-  const [studioNotice, setStudioNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [pkgNotice, setPkgNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const router = useRouter();
+  const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
   const studioForm = useForm<StudioSettingsInput>({
@@ -57,31 +59,33 @@ export function SettingsClient({
   });
 
   const onSaveStudio = async (values: StudioSettingsInput) => {
-    setStudioNotice(null);
     const res = await updateStudioSettingsAction(values);
-    if (res.error) {
-      setStudioNotice({ type: "err", text: res.error });
+    if (!res.ok) {
+      toast.error(res.message);
     } else {
-      setStudioNotice({ type: "ok", text: vi.settings.savedStudioSuccess });
+      toast.success(vi.settings.savedStudioSuccess);
+      router.refresh();
     }
   };
 
   const onAddPackage = async (values: ServicePackageInput) => {
-    setPkgNotice(null);
     const res = await createServicePackageAction(values);
-    if (res.error) {
-      setPkgNotice({ type: "err", text: res.error });
+    if (!res.ok) {
+      toast.error(res.message);
     } else {
       pkgForm.reset({ name: "", price: 0, is_active: true });
-      setPkgNotice({ type: "ok", text: vi.settings.packageCreated });
+      toast.success(vi.settings.packageCreated);
+      router.refresh();
     }
   };
 
   const handleTogglePackage = (pkg: ServicePackageRow) => {
     startTransition(async () => {
       const res = await toggleServicePackageActiveAction(pkg.id, !pkg.is_active);
-      if (res.error) {
-        setPkgNotice({ type: "err", text: res.error });
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
+        router.refresh();
       }
     });
   };
@@ -89,10 +93,11 @@ export function SettingsClient({
   const handleDeletePackage = (id: string) => {
     startTransition(async () => {
       const res = await deleteServicePackageAction(id);
-      if (res.error) {
-        setPkgNotice({ type: "err", text: res.error });
+      if (!res.ok) {
+        toast.error(res.message);
       } else {
-        setPkgNotice({ type: "ok", text: vi.settings.packageDeleted });
+        toast.success(vi.settings.packageDeleted);
+        router.refresh();
       }
     });
   };
@@ -137,18 +142,6 @@ export function SettingsClient({
                 {...studioForm.register("doc_footer")}
               />
             </div>
-
-            {studioNotice && (
-              <p
-                className={
-                  studioNotice.type === "ok"
-                    ? "text-sm font-medium text-emerald-700"
-                    : "text-sm font-medium text-destructive"
-                }
-              >
-                {studioNotice.text}
-              </p>
-            )}
 
             <Button type="submit" disabled={studioForm.formState.isSubmitting}>
               {studioForm.formState.isSubmitting ? vi.common.saving : vi.common.save}
@@ -200,18 +193,6 @@ export function SettingsClient({
               </Button>
             </div>
           </form>
-
-          {pkgNotice && (
-            <p
-              className={
-                pkgNotice.type === "ok"
-                  ? "text-sm font-medium text-emerald-700"
-                  : "text-sm font-medium text-destructive"
-              }
-            >
-              {pkgNotice.text}
-            </p>
-          )}
 
           {initialPackages.length === 0 ? (
             <div className="rounded-lg border-dashed p-8 text-center text-sm text-muted-foreground bg-muted/40">

@@ -1,390 +1,587 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { fail, ok, type ActionResult } from "@/lib/action-result";
+import {
+  defineAction,
+  requireUser,
+  UnauthorizedActionError,
+  type AppSupabaseClient,
+} from "@/lib/auth";
+import { mapDbError } from "@/lib/db-errors";
 import { buildTstzRangeHCM } from "@/lib/date";
+import { uuidSchema } from "@/lib/validation";
 import { vi } from "@/i18n/vi";
 import {
   createBookingSchema,
+  updateBookingInfoSchema,
   bookingStatusSchema,
   bookingItemSchema,
   bookingSessionSchema,
   paymentSchema,
   type CreateBookingInput,
+  type UpdateBookingInfoInput,
   type BookingStatusValue,
   type BookingItemInput,
   type BookingSessionInput,
   type PaymentInput,
 } from "./schema";
 
-async function syncBookingTotalPrice(bookingId: string) {
-  const supabase = await createClient();
+async function syncBookingTotalPrice(supabase: AppSupabaseClient, bookingId: string) {
   const { data: items } = await supabase
     .from("booking_items")
     .select("amount")
     .eq("booking_id", bookingId);
 
   const sum = (items ?? []).reduce((acc, item) => acc + Number(item.amount ?? 0), 0);
-  await supabase.from("bookings").update({ total_price: Math.max(0, sum) }).eq("id", bookingId);
+  await supabase
+    .from("bookings")
+    .update({ total_price: Math.max(0, sum) })
+    .eq("id", bookingId);
 }
 
-export async function createBookingAction(
-  input: CreateBookingInput
-): Promise<{ error?: string; bookingId?: string }> {
-  const parsed = createBookingSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? vi.common.errorGeneric };
-  }
+export const createBookingAction = defineAction<CreateBookingInput, { bookingId: string }>(
+  createBookingSchema,
+  async (d, { supabase }) => {
+    let clientId = d.client_id || "";
+    let createdNewClientId: string | null = null;
 
-  const supabase = await createClient();
-  const d = parsed.data;
-  let clientId = d.client_id || "";
+    if (d.client_mode === "new") {
+      const { data: newClient, error: clientErr } = await supabase
+        .from("clients")
+        .insert({
+          name: d.new_client_name!,
+          phone: d.new_client_phone || null,
+          source: d.new_client_source || null,
+        })
+        .select("id")
+        .single();
 
-  // 1. Tạo khách hàng mới nếu chọn chế độ tạo nhanh
-  if (d.client_mode === "new") {
-    const { data: newClient, error: clientErr } = await supabase
-      .from("clients")
+      if (clientErr || !newClient) {
+        return fail(
+          clientErr?.code === "23505" ? "CONFLICT" : "DB_ERROR",
+          mapDbError(clientErr, { uniqueViolation: vi.clients.duplicatePhone })
+        );
+      }
+      clientId = newClient.id;
+      createdNewClientId = newClient.id;
+    }
+
+    let initialItem: {
+      kind: "package" | "custom";
+      package_id: string | null;
+      name: string;
+      amount: number;
+    } | null = null;
+
+    if (d.package_id) {
+      const { data: pkg } = await supabase
+        .from("service_packages")
+        .select("id, name, price")
+        .eq("id", d.package_id)
+        .maybeSingle();
+
+      if (pkg) {
+        initialItem = {
+          kind: "package",
+          package_id: pkg.id,
+          name: pkg.name,
+          amount: Number(pkg.price),
+        };
+      }
+    } else if (d.custom_item_name || d.custom_item_amount > 0) {
+      initialItem = {
+        kind: "custom",
+        package_id: null,
+        name: d.custom_item_name || d.title,
+        amount: d.custom_item_amount,
+      };
+    }
+
+    const initialTotal = initialItem ? initialItem.amount : 0;
+
+    const { data: booking, error: bookErr } = await supabase
+      .from("bookings")
       .insert({
-        name: d.new_client_name!,
-        phone: d.new_client_phone || null,
-        source: d.new_client_source || null,
+        client_id: clientId,
+        title: d.title,
+        note: d.note || null,
+        status: d.deposit_amount > 0 ? "confirmed" : "pending",
+        total_price: initialTotal,
       })
       .select("id")
       .single();
 
-    if (clientErr) {
-      if (clientErr.code === "23505") {
-        return { error: vi.clients.duplicatePhone };
+    if (bookErr || !booking) {
+      if (createdNewClientId) {
+        await supabase.from("clients").delete().eq("id", createdNewClientId);
       }
-      return { error: clientErr.message };
+      return fail("DB_ERROR", mapDbError(bookErr));
     }
-    clientId = newClient.id;
-  }
 
-  // 2. Xác định hạng mục dịch vụ ban đầu
-  let initialItem: { kind: "package" | "custom"; package_id: string | null; name: string; amount: number } | null =
-    null;
-
-  if (d.package_id) {
-    const { data: pkg } = await supabase
-      .from("service_packages")
-      .select("id, name, price")
-      .eq("id", d.package_id)
-      .maybeSingle();
-
-    if (pkg) {
-      initialItem = {
-        kind: "package",
-        package_id: pkg.id,
-        name: pkg.name,
-        amount: Number(pkg.price),
-      };
-    }
-  } else if (d.custom_item_name || d.custom_item_amount > 0) {
-    initialItem = {
-      kind: "custom",
-      package_id: null,
-      name: d.custom_item_name || d.title,
-      amount: d.custom_item_amount,
-    };
-  }
-
-  const initialTotal = initialItem ? initialItem.amount : 0;
-
-  // 3. Tạo booking
-  const { data: booking, error: bookErr } = await supabase
-    .from("bookings")
-    .insert({
-      client_id: clientId,
-      title: d.title,
-      note: d.note || null,
-      status: d.deposit_amount > 0 ? "confirmed" : "pending",
-      total_price: initialTotal,
-    })
-    .select("id")
-    .single();
-
-  if (bookErr) {
-    return { error: bookErr.message };
-  }
-
-  // 4. Tạo ca chụp (nếu có) — kiểm tra trùng giờ ngay tại Postgres
-  if (d.session_date && d.start_time && d.end_time) {
-    const during = buildTstzRangeHCM(d.session_date, d.start_time, d.end_time);
-    const { error: sessErr } = await supabase.from("booking_sessions").insert({
-      booking_id: booking.id,
-      during,
-      location: d.location || null,
-      crew_note: d.crew_note || null,
-    });
-
-    if (sessErr) {
-      // Dọn booking vừa tạo để tránh rác khi bị trùng giờ
+    const rollbackBooking = async () => {
+      await supabase.from("payments").delete().eq("booking_id", booking.id);
+      await supabase.from("booking_items").delete().eq("booking_id", booking.id);
+      await supabase.from("booking_sessions").delete().eq("booking_id", booking.id);
       await supabase.from("bookings").delete().eq("id", booking.id);
-      if (sessErr.code === "23P01") {
-        return { error: vi.bookings.detail.overlapError };
+      if (createdNewClientId) {
+        await supabase.from("clients").delete().eq("id", createdNewClientId);
       }
-      return { error: sessErr.message };
+    };
+
+    if (d.session_date && d.start_time && d.end_time) {
+      const during = buildTstzRangeHCM(d.session_date, d.start_time, d.end_time);
+      const { error: sessErr } = await supabase.from("booking_sessions").insert({
+        booking_id: booking.id,
+        during,
+        location: d.location || null,
+        crew_note: d.crew_note || null,
+      });
+
+      if (sessErr) {
+        await rollbackBooking();
+        return fail(
+          sessErr.code === "23P01" ? "CONFLICT" : "DB_ERROR",
+          mapDbError(sessErr, { exclusionViolation: vi.bookings.detail.overlapError })
+        );
+      }
     }
+
+    if (initialItem) {
+      const { error: itemErr } = await supabase.from("booking_items").insert({
+        booking_id: booking.id,
+        kind: initialItem.kind,
+        package_id: initialItem.package_id,
+        name: initialItem.name,
+        amount: initialItem.amount,
+      });
+
+      if (itemErr) {
+        await rollbackBooking();
+        return fail("DB_ERROR", mapDbError(itemErr));
+      }
+    }
+
+    if (d.deposit_amount > 0) {
+      const { error: payErr } = await supabase.from("payments").insert({
+        booking_id: booking.id,
+        kind: "deposit",
+        amount: d.deposit_amount,
+        method: d.deposit_method || "Chuyển khoản",
+      });
+
+      if (payErr) {
+        await rollbackBooking();
+        return fail("DB_ERROR", mapDbError(payErr));
+      }
+    }
+
+    revalidatePath("/bookings");
+    revalidatePath("/bookings/schedule");
+    revalidatePath("/dashboard");
+    revalidatePath("/clients");
+    return ok({ bookingId: booking.id });
+  }
+);
+
+export async function deleteBookingAction(bookingId: string): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  // 5. Thêm hạng mục dịch vụ
-  if (initialItem) {
-    await supabase.from("booking_items").insert({
-      booking_id: booking.id,
-      kind: initialItem.kind,
-      package_id: initialItem.package_id,
-      name: initialItem.name,
-      amount: initialItem.amount,
-    });
+  const parsedId = uuidSchema.safeParse(bookingId);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
   }
 
-  // 6. Ghi nhận tiền cọc (nếu có)
-  if (d.deposit_amount > 0) {
-    await supabase.from("payments").insert({
-      booking_id: booking.id,
-      kind: "deposit",
-      amount: d.deposit_amount,
-      method: d.deposit_method || "Chuyển khoản",
-    });
-  }
+  const validBookingId = parsedId.data;
+  await ctx.supabase.from("payments").delete().eq("booking_id", validBookingId);
+  await ctx.supabase.from("booking_sessions").delete().eq("booking_id", validBookingId);
+  await ctx.supabase.from("booking_items").delete().eq("booking_id", validBookingId);
 
-  revalidatePath("/bookings");
-  revalidatePath("/bookings/schedule");
-  revalidatePath("/dashboard");
-  revalidatePath("/clients");
-  return { bookingId: booking.id };
-}
-
-export async function deleteBookingAction(bookingId: string): Promise<{ error?: string }> {
-  const supabase = await createClient();
-
-  // 1. Gỡ liên kết Album chọn ảnh & Chi phí (giữ nguyên dữ liệu độc lập, không làm mất album/sổ quỹ)
-  const { error: albumErr } = await supabase
-    .from("albums")
-    .update({ booking_id: null })
-    .eq("booking_id", bookingId);
-  if (albumErr) return { error: albumErr.message };
-
-  const { error: expErr } = await supabase
-    .from("expenses")
-    .update({ booking_id: null, scope: "general" })
-    .eq("booking_id", bookingId);
-  if (expErr) return { error: expErr.message };
-
-  // 2. Xóa các bản ghi phụ thuộc bắt buộc vào lịch hẹn
-  const { error: docErr } = await supabase
-    .from("booking_documents")
+  const { error } = await ctx.supabase
+    .from("bookings")
     .delete()
-    .eq("booking_id", bookingId);
-  if (docErr) return { error: docErr.message };
+    .eq("id", validBookingId);
 
-  const { error: payErr } = await supabase
-    .from("payments")
-    .delete()
-    .eq("booking_id", bookingId);
-  if (payErr) return { error: payErr.message };
-
-  const { error: sessErr } = await supabase
-    .from("booking_sessions")
-    .delete()
-    .eq("booking_id", bookingId);
-  if (sessErr) return { error: sessErr.message };
-
-  const { error: itemErr } = await supabase
-    .from("booking_items")
-    .delete()
-    .eq("booking_id", bookingId);
-  if (itemErr) return { error: itemErr.message };
-
-  // 3. Xóa lịch hẹn chính
-  const { error } = await supabase.from("bookings").delete().eq("id", bookingId);
   if (error) {
-    return { error: error.message };
+    return fail("DB_ERROR", mapDbError(error));
   }
 
   revalidatePath("/bookings");
   revalidatePath("/bookings/schedule");
-  revalidatePath("/bookings/documents");
-  revalidatePath("/albums");
   revalidatePath("/dashboard");
   revalidatePath("/clients");
   revalidatePath("/finance");
-  return {};
+  return ok();
 }
 
 export async function updateBookingStatusAction(
   bookingId: string,
   status: BookingStatusValue
-): Promise<{ error?: string }> {
-  const parsed = bookingStatusSchema.safeParse(status);
-  if (!parsed.success) {
-    return { error: "Trạng thái không hợp lệ" };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase
+  const parsedId = uuidSchema.safeParse(bookingId);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+  }
+
+  const parsedStatus = bookingStatusSchema.safeParse(status);
+  if (!parsedStatus.success) {
+    return fail("VALIDATION_ERROR", "Trạng thái không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
     .from("bookings")
-    .update({ status: parsed.data })
-    .eq("id", bookingId);
+    .update({ status: parsedStatus.data })
+    .eq("id", parsedId.data);
 
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
-  revalidatePath(`/bookings/${bookingId}`);
+  revalidatePath(`/bookings/${parsedId.data}`);
   revalidatePath("/bookings");
   revalidatePath("/dashboard");
   revalidatePath("/clients");
-  return {};
+  return ok();
 }
 
 export async function updateBookingInfoAction(
   bookingId: string,
-  input: { title: string; note?: string }
-): Promise<{ error?: string }> {
-  const title = input.title.trim();
-  if (!title) return { error: "Vui lòng nhập tên buổi chụp" };
+  input: UpdateBookingInfoInput
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
 
-  const supabase = await createClient();
-  const { error } = await supabase
+  const parsedId = uuidSchema.safeParse(bookingId);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+  }
+
+  const parsed = updateBookingInfoSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? vi.common.errorGeneric
+    );
+  }
+
+  const { error } = await ctx.supabase
     .from("bookings")
-    .update({ title, note: input.note?.trim() || null })
-    .eq("id", bookingId);
+    .update({
+      title: parsed.data.title,
+      note: parsed.data.note || null,
+    })
+    .eq("id", parsedId.data);
 
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
-  revalidatePath(`/bookings/${bookingId}`);
+  revalidatePath(`/bookings/${parsedId.data}`);
   revalidatePath("/bookings");
-  return {};
+  return ok();
 }
 
 export async function addBookingItemAction(
   bookingId: string,
   input: BookingItemInput
-): Promise<{ error?: string }> {
-  const parsed = bookingItemSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? vi.common.errorGeneric };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("booking_items").insert({
-    booking_id: bookingId,
+  const parsedId = uuidSchema.safeParse(bookingId);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+  }
+
+  const parsed = bookingItemSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? vi.common.errorGeneric
+    );
+  }
+
+  const { error } = await ctx.supabase.from("booking_items").insert({
+    booking_id: parsedId.data,
     kind: parsed.data.kind,
     package_id: parsed.data.package_id || null,
     name: parsed.data.name,
     amount: parsed.data.amount,
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
-  await syncBookingTotalPrice(bookingId);
-  revalidatePath(`/bookings/${bookingId}`);
+  await syncBookingTotalPrice(ctx.supabase, parsedId.data);
+  revalidatePath(`/bookings/${parsedId.data}`);
   revalidatePath("/bookings");
   revalidatePath("/dashboard");
-  return {};
+  return ok();
 }
 
 export async function deleteBookingItemAction(
   bookingId: string,
   itemId: string
-): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("booking_items").delete().eq("id", itemId);
-  if (error) return { error: error.message };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
 
-  await syncBookingTotalPrice(bookingId);
-  revalidatePath(`/bookings/${bookingId}`);
+  const parsedBookingId = uuidSchema.safeParse(bookingId);
+  const parsedItemId = uuidSchema.safeParse(itemId);
+  if (!parsedBookingId.success || !parsedItemId.success) {
+    return fail("VALIDATION_ERROR", "Mã định danh không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
+    .from("booking_items")
+    .delete()
+    .eq("id", parsedItemId.data)
+    .eq("booking_id", parsedBookingId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
+
+  await syncBookingTotalPrice(ctx.supabase, parsedBookingId.data);
+  revalidatePath(`/bookings/${parsedBookingId.data}`);
   revalidatePath("/bookings");
   revalidatePath("/dashboard");
-  return {};
+  return ok();
 }
 
 export async function addBookingSessionAction(
   bookingId: string,
   input: BookingSessionInput
-): Promise<{ error?: string }> {
-  const parsed = bookingSessionSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? vi.common.errorGeneric };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  const supabase = await createClient();
+  const parsedId = uuidSchema.safeParse(bookingId);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+  }
+
+  const parsed = bookingSessionSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? vi.common.errorGeneric
+    );
+  }
+
   const during = buildTstzRangeHCM(
     parsed.data.session_date,
     parsed.data.start_time,
     parsed.data.end_time
   );
 
-  const { error } = await supabase.from("booking_sessions").insert({
-    booking_id: bookingId,
+  const { error } = await ctx.supabase.from("booking_sessions").insert({
+    booking_id: parsedId.data,
     during,
     location: parsed.data.location || null,
     crew_note: parsed.data.crew_note || null,
   });
 
   if (error) {
-    if (error.code === "23P01") {
-      return { error: vi.bookings.detail.overlapError };
-    }
-    return { error: error.message };
+    return fail(
+      error.code === "23P01" ? "CONFLICT" : "DB_ERROR",
+      mapDbError(error, { exclusionViolation: vi.bookings.detail.overlapError })
+    );
   }
 
-  revalidatePath(`/bookings/${bookingId}`);
+  revalidatePath(`/bookings/${parsedId.data}`);
   revalidatePath("/bookings/schedule");
   revalidatePath("/dashboard");
-  return {};
+  return ok();
 }
 
 export async function deleteBookingSessionAction(
   bookingId: string,
   sessionId: string
-): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("booking_sessions").delete().eq("id", sessionId);
-  if (error) return { error: error.message };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
 
-  revalidatePath(`/bookings/${bookingId}`);
+  const parsedBookingId = uuidSchema.safeParse(bookingId);
+  const parsedSessionId = uuidSchema.safeParse(sessionId);
+  if (!parsedBookingId.success || !parsedSessionId.success) {
+    return fail("VALIDATION_ERROR", "Mã định danh không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
+    .from("booking_sessions")
+    .delete()
+    .eq("id", parsedSessionId.data)
+    .eq("booking_id", parsedBookingId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
+
+  revalidatePath(`/bookings/${parsedBookingId.data}`);
   revalidatePath("/bookings/schedule");
   revalidatePath("/dashboard");
-  return {};
+  return ok();
 }
 
 export async function addPaymentAction(
   bookingId: string,
   input: PaymentInput
-): Promise<{ error?: string }> {
-  const parsed = paymentSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? vi.common.errorGeneric };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("payments").insert({
-    booking_id: bookingId,
+  const parsedId = uuidSchema.safeParse(bookingId);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+  }
+
+  const parsed = paymentSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? vi.common.errorGeneric
+    );
+  }
+
+  let paidAtIso = new Date().toISOString();
+  if (parsed.data.paid_at) {
+    const dt = new Date(parsed.data.paid_at);
+    if (Number.isNaN(dt.getTime())) {
+      return fail("VALIDATION_ERROR", "Ngày giờ giao dịch không hợp lệ.");
+    }
+    paidAtIso = dt.toISOString();
+  }
+
+  const { error } = await ctx.supabase.from("payments").insert({
+    booking_id: parsedId.data,
     kind: parsed.data.kind,
     amount: parsed.data.amount,
-    paid_at: parsed.data.paid_at ? new Date(parsed.data.paid_at).toISOString() : new Date().toISOString(),
+    paid_at: paidAtIso,
     method: parsed.data.method || null,
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
-  revalidatePath(`/bookings/${bookingId}`);
+  revalidatePath(`/bookings/${parsedId.data}`);
   revalidatePath("/bookings");
   revalidatePath("/dashboard");
-  return {};
+  return ok();
 }
 
 export async function deletePaymentAction(
   bookingId: string,
   paymentId: string
-): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("payments").delete().eq("id", paymentId);
-  if (error) return { error: error.message };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
 
-  revalidatePath(`/bookings/${bookingId}`);
+  const parsedBookingId = uuidSchema.safeParse(bookingId);
+  const parsedPaymentId = uuidSchema.safeParse(paymentId);
+  if (!parsedBookingId.success || !parsedPaymentId.success) {
+    return fail("VALIDATION_ERROR", "Mã định danh không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
+    .from("payments")
+    .delete()
+    .eq("id", parsedPaymentId.data)
+    .eq("booking_id", parsedBookingId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
+
+  revalidatePath(`/bookings/${parsedBookingId.data}`);
   revalidatePath("/bookings");
   revalidatePath("/dashboard");
-  return {};
+  return ok();
 }

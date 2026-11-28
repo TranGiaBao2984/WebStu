@@ -8,6 +8,8 @@ import {
   anonymizeClientDataAction,
   exportClientPersonalDataAction,
 } from "@/features/clients/privacy-actions";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface MinimalClient {
   id: string;
@@ -17,52 +19,55 @@ interface MinimalClient {
 
 export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
   const router = useRouter();
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
   const [selectedId, setSelectedId] = useState<string>("");
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const handleExport = () => {
     if (!selectedId) return;
-    setStatusMsg(null);
     startTransition(async () => {
-      try {
-        const data = await exportClientPersonalDataAction(selectedId);
-        const blob = new Blob([JSON.stringify(data, null, 2)], {
-          type: "application/json;charset=utf-8",
-        });
-        const downloadUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = downloadUrl;
-        a.download = `ho-so-du-lieu-khach-${selectedId.slice(0, 8)}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(downloadUrl);
-        setStatusMsg("Đã xuất bản sao dữ liệu cá nhân (JSON) theo Điều 14 Nghị định 13.");
-      } catch (err) {
-        setStatusMsg(err instanceof Error ? err.message : "Lỗi xuất dữ liệu.");
+      const res = await exportClientPersonalDataAction(selectedId);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
       }
+
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
+      const downloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      a.download = `ho-so-du-lieu-khach-${selectedId.slice(0, 8)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(downloadUrl);
+      toast.success("Đã xuất bản sao dữ liệu cá nhân (JSON) theo Điều 14 Nghị định 13.");
     });
   };
 
-  const handleAnonymize = () => {
+  const handleAnonymize = async () => {
     if (!selectedId) return;
     const target = clients.find((c) => c.id === selectedId);
-    const confirmed = confirm(
-      `Xác nhận ẩn danh hóa vĩnh viễn thông tin cá nhân (Họ tên, SĐT, Link MXH) của "${target?.name}" theo yêu cầu xóa dữ liệu Nghị định 13/2023/NĐ-CP?\n\nLưu ý: Lịch sử doanh thu và mã lịch hẹn cũ vẫn được giữ nguyên để không sai lệch sổ sách.`
-    );
+    const confirmed = await confirm({
+      title: "Ẩn danh hóa dữ liệu cá nhân",
+      description: `Xác nhận ẩn danh hóa vĩnh viễn thông tin cá nhân (Họ tên, SĐT, Link MXH) của "${target?.name}" theo yêu cầu xóa dữ liệu Nghị định 13/2023/NĐ-CP? Lịch sử doanh thu và mã lịch hẹn cũ vẫn được giữ nguyên để không sai lệch sổ sách.`,
+      confirmText: "Xác nhận ẩn danh",
+      variant: "destructive",
+    });
     if (!confirmed) return;
 
-    setStatusMsg(null);
     startTransition(async () => {
-      try {
-        await anonymizeClientDataAction(selectedId);
-        setSelectedId("");
-        setStatusMsg("Đã ẩn danh hóa dữ liệu định danh khách hàng thành công.");
-        router.refresh();
-      } catch (err) {
-        setStatusMsg(err instanceof Error ? err.message : "Lỗi ẩn danh dữ liệu.");
+      const res = await anonymizeClientDataAction(selectedId);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
       }
+      setSelectedId("");
+      toast.success("Đã ẩn danh hóa dữ liệu định danh khách hàng thành công.");
+      router.refresh();
     });
   };
 
@@ -132,10 +137,6 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
           </button>
         </div>
       </div>
-
-      {statusMsg && (
-        <p className="text-xs font-medium text-primary">{statusMsg}</p>
-      )}
     </div>
   );
 }

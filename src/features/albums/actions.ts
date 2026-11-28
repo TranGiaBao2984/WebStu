@@ -3,114 +3,191 @@
 import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { fail, ok, type ActionResult } from "@/lib/action-result";
+import { defineAction, requireUser, UnauthorizedActionError } from "@/lib/auth";
+import { mapDbError } from "@/lib/db-errors";
+import { uuidSchema } from "@/lib/validation";
 import type { AlbumStatusValue } from "./queries";
+import {
+  albumStatusSchema,
+  createAlbumSchema,
+  submitPublicSelectionSchema,
+  type CreateAlbumInput,
+  type SubmitPublicSelectionInput,
+} from "./schema";
 
 function generateShareToken(): string {
-  return randomBytes(12).toString("hex");
+  return randomBytes(16).toString("hex");
 }
 
-export async function createAlbumAction(input: {
-  booking_id?: string;
-  title: string;
-  source_ref: string;
-  max_selectable?: number | null;
-  due_date?: string;
-}): Promise<{ error?: string }> {
-  const title = input.title.trim();
-  const sourceRef = input.source_ref.trim();
+export const createAlbumAction = defineAction<CreateAlbumInput, void>(
+  createAlbumSchema,
+  async (input, { supabase }) => {
+    const token = generateShareToken();
 
-  if (!title) return { error: "Vui lòng nhập tên Album." };
-  if (!sourceRef) return { error: "Vui lòng dán link thư mục Google Drive / ảnh gốc." };
+    const { error } = await supabase.from("albums").insert({
+      booking_id: input.booking_id || null,
+      title: input.title,
+      source_ref: input.source_ref,
+      max_selectable: input.max_selectable ?? null,
+      due_date: input.due_date || null,
+      status: "awaiting_client",
+      share_token: token,
+      selected_files: [],
+    });
 
-  const supabase = await createClient();
-  const token = generateShareToken();
+    if (error) {
+      return fail("DB_ERROR", mapDbError(error));
+    }
 
-  const { error } = await supabase.from("albums").insert({
-    booking_id: input.booking_id || null,
-    title,
-    source_ref: sourceRef,
-    max_selectable:
-      input.max_selectable && input.max_selectable > 0 ? Math.floor(input.max_selectable) : null,
-    due_date: input.due_date || null,
-    status: "awaiting_client",
-    share_token: token,
-    selected_files: [],
-  });
+    if (input.booking_id) {
+      await supabase
+        .from("bookings")
+        .update({ status: "selecting" })
+        .eq("id", input.booking_id)
+        .in("status", ["pending", "confirmed", "shooting"]);
+    }
 
-  if (error) return { error: error.message };
-
-  if (input.booking_id) {
-    await supabase
-      .from("bookings")
-      .update({ status: "selecting" })
-      .eq("id", input.booking_id)
-      .in("status", ["pending", "confirmed", "shooting"]);
+    revalidatePath("/albums");
+    revalidatePath("/bookings");
+    return ok();
   }
-
-  revalidatePath("/albums");
-  revalidatePath("/bookings");
-  return {};
-}
+);
 
 export async function updateAlbumStatusAction(
   id: string,
   status: AlbumStatusValue
-): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("albums").update({ status }).eq("id", id);
-  if (error) return { error: error.message };
+): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
+
+  const parsedId = uuidSchema.safeParse(id);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã album không hợp lệ.");
+  }
+
+  const parsedStatus = albumStatusSchema.safeParse(status);
+  if (!parsedStatus.success) {
+    return fail("VALIDATION_ERROR", "Trạng thái album không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
+    .from("albums")
+    .update({ status: parsedStatus.data })
+    .eq("id", parsedId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
   revalidatePath("/albums");
-  return {};
+  return ok();
 }
 
-export async function regenerateAlbumTokenAction(id: string): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase
+export async function regenerateAlbumTokenAction(id: string): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
+
+  const parsedId = uuidSchema.safeParse(id);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã album không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
     .from("albums")
     .update({ share_token: generateShareToken(), status: "awaiting_client" })
-    .eq("id", id);
+    .eq("id", parsedId.data);
 
-  if (error) return { error: error.message };
-
-  revalidatePath("/albums");
-  return {};
-}
-
-export async function deleteAlbumAction(id: string): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("albums").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
 
   revalidatePath("/albums");
-  return {};
+  return ok();
 }
 
-export async function submitPublicSelectionAction(input: {
-  token: string;
-  selectedFiles: string[];
-  clientNote: string;
-  finalize: boolean;
-}): Promise<{ error?: string }> {
-  const cleanFiles = Array.from(
-    new Set(input.selectedFiles.map((f) => f.trim()).filter(Boolean))
-  );
+export async function deleteAlbumAction(id: string): Promise<ActionResult<void>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
+
+  const parsedId = uuidSchema.safeParse(id);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã album không hợp lệ.");
+  }
+
+  const { error } = await ctx.supabase
+    .from("albums")
+    .delete()
+    .eq("id", parsedId.data);
+
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
+
+  revalidatePath("/albums");
+  return ok();
+}
+
+export async function submitPublicSelectionAction(
+  input: SubmitPublicSelectionInput
+): Promise<ActionResult<void>> {
+  const parsed = submitPublicSelectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Dữ liệu gửi lên không hợp lệ."
+    );
+  }
+
+  const cleanFiles = Array.from(new Set(parsed.data.selectedFiles));
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("submit_public_album_selection", {
-    p_token: input.token,
+    p_token: parsed.data.token,
     p_selected_files: cleanFiles,
-    p_client_note: input.clientNote,
-    p_finalize: input.finalize,
+    p_client_note: parsed.data.clientNote,
+    p_finalize: parsed.data.finalize,
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
   if (!data) {
-    return { error: "Album này đã khóa chỉnh sửa hoặc đường dẫn không còn hiệu lực." };
+    return fail(
+      "CONFLICT",
+      "Album này đã khóa chỉnh sửa hoặc đường dẫn không còn hiệu lực."
+    );
   }
 
-  revalidatePath(`/album/${input.token}`);
+  revalidatePath(`/album/${parsed.data.token}`);
   revalidatePath("/albums");
   revalidatePath("/bookings");
-  return {};
+  return ok();
 }

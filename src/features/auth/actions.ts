@@ -3,13 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { fail, type ActionResult } from "@/lib/action-result";
 import { loginSchema, type LoginInput } from "./schema";
 import { vi } from "@/i18n/vi";
 
-export async function loginAction(input: LoginInput): Promise<{ error?: string }> {
+export async function loginAction(input: LoginInput): Promise<ActionResult<never>> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? vi.auth.invalidCredentials };
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? vi.auth.invalidCredentials
+    );
   }
 
   const supabase = await createClient();
@@ -19,7 +23,7 @@ export async function loginAction(input: LoginInput): Promise<{ error?: string }
   });
 
   if (error) {
-    return { error: vi.auth.invalidCredentials };
+    return fail("UNAUTHORIZED", vi.auth.invalidCredentials);
   }
 
   revalidatePath("/", "layout");

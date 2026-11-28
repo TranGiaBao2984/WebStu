@@ -7,9 +7,7 @@ export async function GET() {
   const startedAt = Date.now();
   try {
     const supabase = await createClient();
-    // Truy vấn nhẹ để giữ kết nối PostgreSQL hoạt động (tránh auto-pause gói Free)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from("portfolio_photos")
       .select("id")
       .limit(1);
@@ -23,16 +21,24 @@ export async function GET() {
           latency_ms: Date.now() - startedAt,
           timestamp: new Date().toISOString(),
         },
-        { status: 503 }
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store" },
+        }
       );
     }
 
-    return NextResponse.json({
-      status: "ok",
-      database: "connected",
-      latency_ms: Date.now() - startedAt,
-      timestamp: new Date().toISOString(),
-    });
+    return NextResponse.json(
+      {
+        status: "ok",
+        database: "connected",
+        latency_ms: Date.now() - startedAt,
+        timestamp: new Date().toISOString(),
+      },
+      {
+        headers: { "Cache-Control": "no-store" },
+      }
+    );
   } catch (err) {
     return NextResponse.json(
       {
@@ -40,7 +46,10 @@ export async function GET() {
         message: err instanceof Error ? err.message : "Unknown error",
         timestamp: new Date().toISOString(),
       },
-      { status: 500 }
+      {
+        status: 500,
+        headers: { "Cache-Control": "no-store" },
+      }
     );
   }
 }

@@ -1,5 +1,6 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
 import type { PortfolioAlbumMeta, PortfolioPhoto } from "./types";
 
 function createPublicSupabaseClient() {
@@ -10,7 +11,7 @@ function createPublicSupabaseClient() {
 
   if (!url || !anonKey) return null;
 
-  return createSupabaseClient(url, anonKey, {
+  return createSupabaseClient<Database>(url, anonKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
@@ -24,8 +25,7 @@ export async function listPublicPortfolioPhotos(): Promise<PortfolioPhoto[]> {
   const publicClient = createPublicSupabaseClient();
   const supabase = publicClient ?? (await createClient());
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("portfolio_photos")
     .select("*")
     .order("sort_order", { ascending: true })
@@ -41,8 +41,7 @@ export async function listPublicPortfolioPhotos(): Promise<PortfolioPhoto[]> {
 // Dùng cho trang quản trị Admin (/portfolio): Có phiên đăng nhập & cookies
 export async function listPortfolioPhotos(): Promise<PortfolioPhoto[]> {
   const supabase = await createClient();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("portfolio_photos")
     .select("*")
     .order("sort_order", { ascending: true })
@@ -57,8 +56,7 @@ export async function listPortfolioPhotos(): Promise<PortfolioPhoto[]> {
 
 export async function listPortfolioAlbumMeta(): Promise<PortfolioAlbumMeta[]> {
   const supabase = await createClient();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("portfolio_albums")
     .select("id, group_name, album_name, external_url");
 

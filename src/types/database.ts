@@ -71,6 +71,7 @@ export type Database = {
           phone: string | null;
           link: string | null;
           source: string | null;
+          note: string | null;
           created_at: string;
         };
         Insert: {
@@ -80,6 +81,7 @@ export type Database = {
           phone?: string | null;
           link?: string | null;
           source?: string | null;
+          note?: string | null;
           created_at?: string;
         };
         Update: {
@@ -89,6 +91,7 @@ export type Database = {
           phone?: string | null;
           link?: string | null;
           source?: string | null;
+          note?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -392,6 +395,87 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      portfolio_photos: {
+        Row: {
+          id: string;
+          group_name: "Concept" | "Ngoại cảnh";
+          album_name: string;
+          title: string;
+          image_url: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_name: "Concept" | "Ngoại cảnh";
+          album_name: string;
+          title: string;
+          image_url: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_name?: "Concept" | "Ngoại cảnh";
+          album_name?: string;
+          title?: string;
+          image_url?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      portfolio_albums: {
+        Row: {
+          id: string;
+          group_name: "Concept" | "Ngoại cảnh";
+          album_name: string;
+          external_url: string | null;
+          updated_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_name: "Concept" | "Ngoại cảnh";
+          album_name: string;
+          external_url?: string | null;
+          updated_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_name?: "Concept" | "Ngoại cảnh";
+          album_name?: string;
+          external_url?: string | null;
+          updated_at?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      privacy_audit_logs: {
+        Row: {
+          id: string;
+          actor_user_id: string;
+          action_type: string;
+          target_client_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          actor_user_id: string;
+          action_type: string;
+          target_client_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          actor_user_id?: string;
+          action_type?: string;
+          target_client_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
@@ -13,6 +12,7 @@ import type { ServicePackageRow } from "@/features/settings/queries";
 import { formatVND, formatVNDInput, parseVNDInput } from "@/lib/money";
 import { getDateKeyHCM } from "@/lib/date";
 import { vi } from "@/i18n/vi";
+import { useToast } from "@/components/ui/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ export function NewBookingForm({
   packages: ServicePackageRow[];
 }) {
   const router = useRouter();
-  const [serverError, setServerError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   const form = useForm<CreateBookingInput>({
     resolver: zodResolver(createBookingSchema),
@@ -66,15 +66,13 @@ export function NewBookingForm({
   };
 
   const onSubmit = async (values: CreateBookingInput) => {
-    setServerError(null);
     const res = await createBookingAction(values);
-    if (res.error) {
-      setServerError(res.error);
+    if (!res.ok) {
+      toast.error(res.message);
       return;
     }
-    if (res.bookingId) {
-      router.push(`/bookings/${res.bookingId}`);
-    }
+    toast.success("Đã tạo lịch hẹn mới.");
+    router.push(`/bookings/${res.data.bookingId}`);
   };
 
   return (
@@ -88,7 +86,6 @@ export function NewBookingForm({
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        {/* 1. Khách hàng */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{vi.bookings.form.selectClient}</CardTitle>
@@ -172,7 +169,6 @@ export function NewBookingForm({
           </CardContent>
         </Card>
 
-        {/* 2. Thông tin buổi chụp & Gói dịch vụ */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Nội dung buổi chụp & Gói dịch vụ</CardTitle>
@@ -241,7 +237,6 @@ export function NewBookingForm({
           </CardContent>
         </Card>
 
-        {/* 3. Ca chụp & Tiền cọc */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{vi.bookings.form.sessionSection}</CardTitle>
@@ -317,19 +312,15 @@ export function NewBookingForm({
           </CardContent>
         </Card>
 
-        {serverError && (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
-            {serverError}
-          </div>
-        )}
-
         <div className="flex gap-3">
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? vi.bookings.form.submittingCreate
               : vi.bookings.form.submitCreate}
           </Button>
-          <Link href="/bookings" className={buttonVariants({ variant: "outline" })}>{vi.common.cancel}</Link>
+          <Link href="/bookings" className={buttonVariants({ variant: "outline" })}>
+            {vi.common.cancel}
+          </Link>
         </div>
       </form>
     </div>

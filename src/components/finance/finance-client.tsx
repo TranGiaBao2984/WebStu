@@ -21,6 +21,7 @@ import type { FinanceMonthReport, ExpenseWithBooking } from "@/features/finance/
 import type { BookingListItem } from "@/features/bookings/queries";
 import { formatVND, formatVNDInput, parseVNDInput } from "@/lib/money";
 import { formatDateVN, getDateKeyHCM } from "@/lib/date";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +46,7 @@ export function FinanceClient({
   bookings: BookingListItem[];
 }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
   const [scope, setScope] = useState<"booking" | "general" | "capex">("general");
@@ -63,7 +64,6 @@ export function FinanceClient({
   const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      setNotice(null);
       const res = await createExpenseAction({
         scope,
         booking_id: scope === "booking" ? bookingId : undefined,
@@ -73,12 +73,12 @@ export function FinanceClient({
         paid_at: isPaid ? `${paidDate}T12:00:00+07:00` : undefined,
       });
 
-      if (res.error) {
-        setNotice({ type: "err", text: res.error });
+      if (!res.ok) {
+        toast.error(res.message);
       } else {
         setCategory("");
         setAmount(0);
-        setNotice({ type: "ok", text: "Đã ghi nhận khoản chi phí mới." });
+        toast.success("Đã ghi nhận khoản chi phí mới.");
         router.refresh();
       }
     });
@@ -231,18 +231,6 @@ export function FinanceClient({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          {notice && (
-            <div
-              className={
-                notice.type === "ok"
-                  ? "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
-                  : "rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
-              }
-            >
-              {notice.text}
-            </div>
-          )}
-
           <form onSubmit={handleAddExpense} className="space-y-3 rounded-lg border bg-muted/40 p-3.5">
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
@@ -359,8 +347,9 @@ export function FinanceClient({
                       disabled={isPending}
                       onClick={() =>
                         startTransition(async () => {
-                          await toggleExpensePaidAction(ex.id, !ex.is_paid);
-                          router.refresh();
+                          const res = await toggleExpensePaidAction(ex.id, !ex.is_paid);
+                          if (!res.ok) toast.error(res.message);
+                          else router.refresh();
                         })
                       }
                       title={ex.is_paid ? "Đánh dấu chưa trả" : "Đánh dấu đã trả"}
@@ -378,8 +367,12 @@ export function FinanceClient({
                       disabled={isPending}
                       onClick={() =>
                         startTransition(async () => {
-                          await deleteExpenseAction(ex.id);
-                          router.refresh();
+                          const res = await deleteExpenseAction(ex.id);
+                          if (!res.ok) toast.error(res.message);
+                          else {
+                            toast.success("Đã xóa khoản chi.");
+                            router.refresh();
+                          }
                         })
                       }
                     >

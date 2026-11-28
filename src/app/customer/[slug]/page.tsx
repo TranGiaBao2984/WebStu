@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { listPublicPortfolioPhotos } from "@/features/portfolio/queries";
 import { AlbumDetailClient } from "@/components/customer/album-detail-client";
 import type { PortfolioPhoto } from "@/features/portfolio/types";
@@ -17,22 +18,7 @@ function slugifyAlbum(name: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-export async function generateStaticParams() {
-  try {
-    const photos = await listPublicPortfolioPhotos();
-    const uniqueNames = Array.from(new Set(photos.map((p) => p.album_name)));
-    return uniqueNames.map((name) => ({ slug: name }));
-  } catch {
-    return [];
-  }
-}
-
-export default async function CustomerAlbumDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
+async function resolveAlbumData(slug: string) {
   const decodedSlug = decodeURIComponent(slug).normalize("NFC").trim();
   const slugifiedTarget = slugifyAlbum(decodedSlug);
 
@@ -55,6 +41,55 @@ export default async function CustomerAlbumDetailPage({
 
   const resolvedAlbumName = albumPhotos[0]?.album_name || decodedSlug;
   const displayGroup = albumPhotos[0]?.group_name || "Portfolio";
+
+  return {
+    resolvedAlbumName,
+    displayGroup,
+    albumPhotos,
+  };
+}
+
+export async function generateStaticParams() {
+  try {
+    const photos = await listPublicPortfolioPhotos();
+    const uniqueNames = Array.from(new Set(photos.map((p) => p.album_name)));
+    return uniqueNames.map((name) => ({ slug: name }));
+  } catch {
+    return [];
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const { resolvedAlbumName, displayGroup, albumPhotos } = await resolveAlbumData(slug);
+  const coverUrl = albumPhotos[0]?.image_url;
+  const title = `${resolvedAlbumName} (${displayGroup}) | Ni Studio`;
+  const description = `Xem bộ ảnh ${resolvedAlbumName} thuộc danh mục ${displayGroup} thực hiện bởi Ni Studio.`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "article",
+      locale: "vi_VN",
+      ...(coverUrl ? { images: [{ url: coverUrl }] } : {}),
+    },
+  };
+}
+
+export default async function CustomerAlbumDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const { resolvedAlbumName, displayGroup, albumPhotos } = await resolveAlbumData(slug);
 
   return (
     <AlbumDetailClient

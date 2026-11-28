@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpToLine,
-  Check,
   ExternalLink,
   FolderOpen,
   GripVertical,
@@ -36,6 +35,9 @@ import type {
   PortfolioAlbumMeta,
   PortfolioPhoto,
 } from "@/features/portfolio/types";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Dialog } from "@/components/ui/dialog";
 
 const GROUP_OPTIONS: MainGroup[] = ["Concept", "Ngoại cảnh"];
 
@@ -142,6 +144,8 @@ export function PortfolioClient({
   initialAlbumMeta?: PortfolioAlbumMeta[];
 }) {
   const router = useRouter();
+  const { toast } = useToast();
+  const { confirm, prompt } = useConfirm();
   const [optimisticOrder, setOptimisticOrder] = useState<Record<string, number>>({});
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [optimisticLinks, setOptimisticLinks] = useState<Record<string, string | null>>({});
@@ -171,12 +175,9 @@ export function PortfolioClient({
   const [selectedGroup, setSelectedGroup] = useState<MainGroup>(GROUP_OPTIONS[0]);
   const [selectedAlbum, setSelectedAlbum] = useState<string>("");
 
-  // Kéo thả sắp xếp
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Tải lên nhiều ảnh
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{
@@ -188,27 +189,19 @@ export function PortfolioClient({
   const [newAlbumExternalUrl, setNewAlbumExternalUrl] = useState("");
   const [isCreatingAlbumMode, setIsCreatingAlbumMode] = useState(false);
 
-  // Popup gán & mở link cho từng Album
   const [isAlbumLinkModalOpen, setIsAlbumLinkModalOpen] = useState(false);
   const [albumLinkDraft, setAlbumLinkDraft] = useState("");
 
-  // Modal chỉnh sửa chi tiết ảnh
   const [editingPhoto, setEditingPhoto] = useState<PortfolioPhoto | null>(null);
   const [editGroup, setEditGroup] = useState<MainGroup>(GROUP_OPTIONS[0]);
   const [editAlbum, setEditAlbum] = useState("");
   const [editUrl, setEditUrl] = useState("");
   const [isReplacingFile, setIsReplacingFile] = useState(false);
 
-  // Lightbox xem ảnh lớn + hỗ trợ vuốt cảm ứng trên điện thoại/iPad
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const touchStartXRef = useRef<number | null>(null);
 
   const [isPending, startTransition] = useTransition();
-
-  const flashStatus = (msg: string) => {
-    setStatusMessage(msg);
-    setTimeout(() => setStatusMessage(null), 2500);
-  };
 
   const albumsInGroup = useMemo(() => {
     const map = new Map<
@@ -281,13 +274,13 @@ export function PortfolioClient({
     setOptimisticOrder((prev) => ({ ...prev, ...nextOrderMap }));
 
     startTransition(async () => {
-      try {
-        await reorderPortfolioPhotosAction(reorderedAlbumList.map((p) => p.id));
-        flashStatus("Đã lưu vị trí mới");
-        router.refresh();
-      } catch (err) {
+      const res = await reorderPortfolioPhotosAction(reorderedAlbumList.map((p) => p.id));
+      if (!res.ok) {
         setOptimisticOrder({});
-        alert(err instanceof Error ? err.message : "Lỗi lưu thứ tự ảnh.");
+        toast.error(res.message);
+      } else {
+        toast.success("Đã lưu vị trí mới.");
+        router.refresh();
       }
     });
   };
@@ -327,7 +320,7 @@ export function PortfolioClient({
   const handleBatchUpload = async (fileList: FileList | File[]) => {
     const targetAlbum = activeAlbumName;
     if (!targetAlbum) {
-      alert("Vui lòng chọn hoặc nhập tên Album trước khi tải ảnh lên.");
+      toast.error("Vui lòng chọn hoặc nhập tên Album trước khi tải ảnh lên.");
       return;
     }
 
@@ -335,21 +328,22 @@ export function PortfolioClient({
       f.type.startsWith("image/")
     );
     if (imageFiles.length === 0) {
-      alert("Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WEBP).");
+      toast.error("Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WEBP, AVIF).");
       return;
     }
 
     if (isCreatingAlbumMode && newAlbumExternalUrl.trim()) {
-      try {
-        await savePortfolioAlbumLinkAction({
-          group_name: selectedGroup,
-          album_name: targetAlbum,
-          external_url: newAlbumExternalUrl.trim(),
-        });
-      } catch {
-        // Bỏ qua nếu chưa khởi tạo bảng portfolio_albums
+      const linkRes = await savePortfolioAlbumLinkAction({
+        group_name: selectedGroup,
+        album_name: targetAlbum,
+        external_url: newAlbumExternalUrl.trim(),
+      });
+      if (!linkRes.ok) {
+        toast.error(linkRes.message);
       }
     }
+
+    let uploadedCount = 0;
 
     for (let i = 0; i < imageFiles.length; i++) {
       const rawFile = imageFiles[i];
@@ -359,25 +353,35 @@ export function PortfolioClient({
         label: rawFile.name,
       });
 
-      try {
-        const readyFile = await compressImageIfNeeded(rawFile);
-        const fd = new FormData();
-        fd.append("file", readyFile);
+      const readyFile = await compressImageIfNeeded(rawFile);
+      const fd = new FormData();
+      fd.append("file", readyFile);
 
-        const { url } = await uploadPortfolioImageAction(fd);
-        await savePortfolioPhotoAction({
-          group_name: selectedGroup,
-          album_name: targetAlbum,
-          image_url: url,
-        });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Thất bại";
-        alert(`Lỗi khi tải ảnh "${rawFile.name}": ${msg}`);
+      const uploadRes = await uploadPortfolioImageAction(fd);
+      if (!uploadRes.ok) {
+        toast.error(`Lỗi khi tải ảnh "${rawFile.name}": ${uploadRes.message}`);
+        continue;
       }
+
+      const saveRes = await savePortfolioPhotoAction({
+        group_name: selectedGroup,
+        album_name: targetAlbum,
+        image_url: uploadRes.data.url,
+      });
+
+      if (!saveRes.ok) {
+        toast.error(`Lỗi khi lưu ảnh "${rawFile.name}": ${saveRes.message}`);
+        continue;
+      }
+
+      uploadedCount += 1;
     }
 
     setUploadProgress(null);
-    if (isCreatingAlbumMode) {
+    if (uploadedCount > 0) {
+      toast.success(`Đã tải lên thành công ${uploadedCount}/${imageFiles.length} ảnh.`);
+    }
+    if (isCreatingAlbumMode && uploadedCount > 0) {
       setIsCreatingAlbumMode(false);
       setSelectedAlbum(targetAlbum);
       setNewAlbumInput("");
@@ -406,25 +410,37 @@ export function PortfolioClient({
     setIsAlbumLinkModalOpen(false);
 
     startTransition(async () => {
-      try {
-        await savePortfolioAlbumLinkAction({
-          group_name: selectedGroup,
-          album_name: resolvedSelectedAlbum,
-          external_url: albumLinkDraft.trim(),
+      const res = await savePortfolioAlbumLinkAction({
+        group_name: selectedGroup,
+        album_name: resolvedSelectedAlbum,
+        external_url: albumLinkDraft.trim(),
+      });
+      if (!res.ok) {
+        setOptimisticLinks((prev) => {
+          const copy = { ...prev };
+          delete copy[key];
+          return copy;
         });
-        flashStatus(
-          normalized ? "Đã lưu link cho Album" : "Đã gỡ link khỏi Album"
+        toast.error(res.message);
+      } else {
+        toast.success(
+          normalized ? "Đã lưu link cho Album." : "Đã gỡ link khỏi Album."
         );
         router.refresh();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : "Không thể lưu link Album.");
       }
     });
   };
 
-  const handleRenameAlbum = () => {
+  const handleRenameAlbum = async () => {
     if (!resolvedSelectedAlbum) return;
-    const nextName = prompt("Nhập tên mới cho Album:", resolvedSelectedAlbum);
+    const nextName = await prompt({
+      title: "Đổi tên Album",
+      description: `Nhập tên mới cho Album trong nhóm "${selectedGroup}":`,
+      defaultValue: resolvedSelectedAlbum,
+      placeholder: "Nhập tên Album...",
+      confirmText: "Lưu tên mới",
+    });
+
     if (
       !nextName ||
       !nextName.trim() ||
@@ -434,54 +450,65 @@ export function PortfolioClient({
     }
 
     startTransition(async () => {
-      try {
-        await renamePortfolioAlbumAction(
-          selectedGroup,
-          resolvedSelectedAlbum,
-          nextName.trim()
-        );
+      const res = await renamePortfolioAlbumAction(
+        selectedGroup,
+        resolvedSelectedAlbum,
+        nextName.trim()
+      );
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
         setSelectedAlbum(nextName.trim());
+        toast.success("Đã đổi tên Album.");
         router.refresh();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : "Không thể đổi tên album.");
       }
     });
   };
 
-  const handleDeleteAlbum = () => {
+  const handleDeleteAlbum = async () => {
     if (!resolvedSelectedAlbum) return;
-    const ok = confirm(
-      `Xóa toàn bộ Album "${resolvedSelectedAlbum}" cùng tất cả ảnh bên trong? Thao tác này không thể hoàn tác.`
-    );
+    const ok = await confirm({
+      title: "Xóa toàn bộ Album",
+      description: `Xóa toàn bộ Album "${resolvedSelectedAlbum}" cùng tất cả ảnh bên trong? Thao tác này không thể hoàn tác.`,
+      confirmText: "Xóa Album",
+      variant: "destructive",
+    });
     if (!ok) return;
 
     startTransition(async () => {
-      try {
-        await deletePortfolioAlbumAction(selectedGroup, resolvedSelectedAlbum);
+      const res = await deletePortfolioAlbumAction(selectedGroup, resolvedSelectedAlbum);
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
         setSelectedAlbum("");
+        toast.success("Đã xóa toàn bộ Album.");
         router.refresh();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : "Không thể xóa album.");
       }
     });
   };
 
-  const handleDeletePhoto = (photo: PortfolioPhoto, index: number) => {
-    const ok = confirm(`Xóa ảnh #${index + 1} khỏi Album "${photo.album_name}"?`);
+  const handleDeletePhoto = async (photo: PortfolioPhoto, index: number) => {
+    const ok = await confirm({
+      title: "Xóa ảnh khỏi Album",
+      description: `Xóa ảnh #${index + 1} khỏi Album "${photo.album_name}"?`,
+      confirmText: "Xóa ảnh",
+      variant: "destructive",
+    });
     if (!ok) return;
 
     setHiddenIds((prev) => new Set(prev).add(photo.id));
     startTransition(async () => {
-      try {
-        await deletePortfolioPhotoAction(photo.id);
-        router.refresh();
-      } catch (err) {
+      const res = await deletePortfolioPhotoAction(photo.id);
+      if (!res.ok) {
         setHiddenIds((prev) => {
           const next = new Set(prev);
           next.delete(photo.id);
           return next;
         });
-        alert(err instanceof Error ? err.message : "Không thể xóa ảnh.");
+        toast.error(res.message);
+      } else {
+        toast.success("Đã xóa ảnh.");
+        router.refresh();
       }
     });
   };
@@ -499,10 +526,13 @@ export function PortfolioClient({
       const ready = await compressImageIfNeeded(file);
       const fd = new FormData();
       fd.append("file", ready);
-      const { url } = await uploadPortfolioImageAction(fd);
-      setEditUrl(url);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi tải ảnh thay thế.");
+      const res = await uploadPortfolioImageAction(fd);
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
+        setEditUrl(res.data.url);
+        toast.success("Đã tải ảnh thay thế lên.");
+      }
     } finally {
       setIsReplacingFile(false);
     }
@@ -513,17 +543,18 @@ export function PortfolioClient({
     if (!editingPhoto) return;
 
     startTransition(async () => {
-      try {
-        await savePortfolioPhotoAction({
-          id: editingPhoto.id,
-          group_name: editGroup,
-          album_name: editAlbum,
-          image_url: editUrl,
-        });
+      const res = await savePortfolioPhotoAction({
+        id: editingPhoto.id,
+        group_name: editGroup,
+        album_name: editAlbum,
+        image_url: editUrl,
+      });
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
         setEditingPhoto(null);
+        toast.success("Đã lưu thay đổi ảnh.");
         router.refresh();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : "Không thể lưu thay đổi.");
       }
     });
   };
@@ -532,7 +563,6 @@ export function PortfolioClient({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Tiêu đề & Nút xem trang khách responsive */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
@@ -544,13 +574,6 @@ export function PortfolioClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          {statusMessage && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-700">
-              <Check className="h-3.5 w-3.5" />
-              {statusMessage}
-            </span>
-          )}
-
           <Link
             href="/customer"
             target="_blank"
@@ -562,7 +585,6 @@ export function PortfolioClient({
         </div>
       </div>
 
-      {/* Thanh chọn Nhóm danh mục chính: cuộn ngang mượt trên điện thoại, wrap trên iPad/PC */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
         {GROUP_OPTIONS.map((grp) => {
           const count = new Set(
@@ -598,10 +620,8 @@ export function PortfolioClient({
         })}
       </div>
 
-      {/* Khu vực quản lý Album & Tải ảnh nhanh */}
       <div className="rounded-2xl border bg-card p-3.5 sm:p-5 space-y-4 sm:space-y-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Danh sách Album: vuốt ngang trên điện thoại/iPad nhỏ, wrap trên màn lớn */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mr-1 shrink-0">
               Album:
@@ -660,7 +680,6 @@ export function PortfolioClient({
             </button>
           </div>
 
-          {/* 3 nút thao tác Album: chia 3 cột đều nhau trên điện thoại, inline trên iPad/PC */}
           {!isCreatingAlbumMode && resolvedSelectedAlbum && (
             <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
               <button
@@ -746,7 +765,6 @@ export function PortfolioClient({
           </div>
         )}
 
-        {/* Vùng kéo thả / chọn nhiều ảnh tải lên hàng loạt */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -811,7 +829,6 @@ export function PortfolioClient({
         </div>
       </div>
 
-      {/* Thanh hướng dẫn sắp xếp */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5 sm:gap-2">
           <GripVertical className="h-4 w-4 text-primary shrink-0" />
@@ -828,7 +845,6 @@ export function PortfolioClient({
         )}
       </div>
 
-      {/* Lưới ảnh: 2 cột trên điện thoại, 3 cột trên iPad, 4 cột trên Desktop */}
       {activeAlbumPhotos.length === 0 ? (
         <div className="rounded-2xl border bg-card p-10 sm:p-12 text-center space-y-2">
           <p className="text-sm font-medium">Chưa có ảnh nào trong mục này</p>
@@ -895,7 +911,6 @@ export function PortfolioClient({
                     </span>
                   </div>
 
-                  {/* Nút phóng to luôn hiện trên điện thoại/iPad, hover hiện trên Desktop */}
                   <button
                     type="button"
                     onClick={() => setLightboxIndex(index)}
@@ -905,7 +920,6 @@ export function PortfolioClient({
                     <ZoomIn className="h-4 w-4" />
                   </button>
 
-                  {/* Thanh điều hướng vị trí luôn hiện trên điện thoại/iPad để bấm bằng ngón tay */}
                   <div className="absolute inset-x-1.5 bottom-1.5 sm:inset-x-2 sm:bottom-2 flex items-center justify-between gap-1 rounded-xl bg-black/75 p-1 sm:p-1.5 text-white backdrop-blur-md opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                     <button
                       type="button"
@@ -948,7 +962,6 @@ export function PortfolioClient({
                   </div>
                 </div>
 
-                {/* Chân thẻ gọn gàng cho cả điện thoại 2 cột & Desktop */}
                 <div className="flex items-center justify-between gap-1.5 px-2.5 py-2 sm:px-3 sm:py-2.5">
                   <div className="min-w-0 flex-1">
                     <p
@@ -988,85 +1001,64 @@ export function PortfolioClient({
         </div>
       )}
 
-      {/* Popup gán & mở link riêng cho từng Album (Bottom-sheet trên điện thoại) */}
-      {isAlbumLinkModalOpen && (
-        <div
-          onClick={() => setIsAlbumLinkModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleSaveAlbumLink}
-            className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border bg-card p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 shadow-xl space-y-4"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-base font-bold truncate">
-                  Link Album: {resolvedSelectedAlbum}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Danh mục: {selectedGroup} • Chỉ hiển thị cho Admin đối chiếu
-                </p>
-              </div>
+      <Dialog
+        open={isAlbumLinkModalOpen}
+        onOpenChange={setIsAlbumLinkModalOpen}
+        title={`Link Album: ${resolvedSelectedAlbum}`}
+        description={`Danh mục: ${selectedGroup} • Chỉ hiển thị cho Admin đối chiếu`}
+      >
+        <form onSubmit={handleSaveAlbumLink} className="space-y-4">
+          <div className="space-y-2">
+            <label className="block text-xs font-medium">
+              Đường dẫn kho ảnh gốc (Google Drive / Facebook / Flickr...)
+            </label>
+            <input
+              type="text"
+              value={albumLinkDraft}
+              onChange={(e) => setAlbumLinkDraft(e.target.value)}
+              placeholder="https://drive.google.com/drive/folders/..."
+              className="h-11 sm:h-10 w-full rounded-xl border bg-background px-3 text-sm focus:border-primary focus:outline-none"
+              autoFocus
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Dán link vào ô trên rồi bấm <strong>Lưu link</strong>. Xóa trắng ô nếu muốn gỡ link.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
+            {draftPreviewUrl ? (
+              <a
+                href={draftPreviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Mở link ngay
+              </a>
+            ) : (
+              <span />
+            )}
+
+            <div className="flex items-center gap-2 ml-auto">
               <button
                 type="button"
                 onClick={() => setIsAlbumLinkModalOpen(false)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:bg-muted cursor-pointer"
+                className="h-10 rounded-xl px-4 text-sm font-medium hover:bg-muted cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                Đóng
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="h-10 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+              >
+                Lưu link
               </button>
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <label className="block text-xs font-medium">
-                Đường dẫn kho ảnh gốc (Google Drive / Facebook / Flickr...)
-              </label>
-              <input
-                type="text"
-                value={albumLinkDraft}
-                onChange={(e) => setAlbumLinkDraft(e.target.value)}
-                placeholder="https://drive.google.com/drive/folders/..."
-                className="h-11 sm:h-10 w-full rounded-xl border bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                autoFocus
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Dán link vào ô trên rồi bấm <strong>Lưu link</strong>. Xóa trắng ô nếu muốn gỡ link.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
-              {draftPreviewUrl ? (
-                <a
-                  href={draftPreviewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Mở link ngay
-                </a>
-              ) : (
-                <span />
-              )}
-
-              <div className="flex items-center gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={() => setIsAlbumLinkModalOpen(false)}
-                  className="h-10 rounded-xl px-4 text-sm font-medium hover:bg-muted cursor-pointer"
-                >
-                  Đóng
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="h-10 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
-                >
-                  Lưu link
-                </button>
-              </div>
-            </div>
-
+          {resolvedSelectedAlbum && (
             <div className="pt-1 text-right">
               <Link
                 href={`/customer/${slugifyAlbum(resolvedSelectedAlbum)}`}
@@ -1077,122 +1069,106 @@ export function PortfolioClient({
                 Mở trang khách của Album này
               </Link>
             </div>
-          </form>
-        </div>
-      )}
+          )}
+        </form>
+      </Dialog>
 
-      {/* Modal chỉnh sửa ảnh (Bottom-sheet trên điện thoại) */}
-      {editingPhoto && (
-        <div
-          onClick={() => setEditingPhoto(null)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleSaveEditModal}
-            className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border bg-card p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 shadow-xl space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold">Chỉnh sửa ảnh</h2>
-              <button
-                type="button"
-                onClick={() => setEditingPhoto(null)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-muted cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    Danh mục chính
-                  </label>
-                  <select
-                    value={editGroup}
-                    onChange={(e) => setEditGroup(e.target.value as MainGroup)}
-                    className="h-11 sm:h-10 w-full rounded-xl border bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                  >
-                    {GROUP_OPTIONS.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    Tên Album
-                  </label>
-                  <input
-                    type="text"
-                    list="portfolio-album-suggestions"
-                    required
-                    value={editAlbum}
-                    onChange={(e) => setEditAlbum(e.target.value)}
-                    className="h-11 sm:h-10 w-full rounded-xl border bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                  />
-                  <datalist id="portfolio-album-suggestions">
-                    {existingAlbumsForEditGroup.map((name) => (
-                      <option key={name} value={name} />
-                    ))}
-                  </datalist>
-                </div>
+      <Dialog
+        open={Boolean(editingPhoto)}
+        onOpenChange={(open) => {
+          if (!open) setEditingPhoto(null);
+        }}
+        title="Chỉnh sửa ảnh"
+      >
+        <form onSubmit={handleSaveEditModal} className="space-y-4">
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  Danh mục chính
+                </label>
+                <select
+                  value={editGroup}
+                  onChange={(e) => setEditGroup(e.target.value as MainGroup)}
+                  className="h-11 sm:h-10 w-full rounded-xl border bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                >
+                  {GROUP_OPTIONS.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
                 <label className="block text-xs font-medium mb-1">
-                  Thay tệp ảnh khác (tùy chọn)
+                  Tên Album
                 </label>
-                <label className="flex h-11 sm:h-10 items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/30 px-3 text-xs font-medium hover:bg-muted/60 cursor-pointer">
-                  {isReplacingFile ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Đang tải ảnh mới...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="h-4 w-4" />
-                      Chọn ảnh mới từ thiết bị
-                    </>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    className="hidden"
-                    disabled={isReplacingFile}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleReplaceImageInModal(f);
-                    }}
-                  />
-                </label>
+                <input
+                  type="text"
+                  list="portfolio-album-suggestions"
+                  required
+                  value={editAlbum}
+                  onChange={(e) => setEditAlbum(e.target.value)}
+                  className="h-11 sm:h-10 w-full rounded-xl border bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                />
+                <datalist id="portfolio-album-suggestions">
+                  {existingAlbumsForEditGroup.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingPhoto(null)}
-                className="h-10 rounded-xl px-4 text-sm font-medium hover:bg-muted cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={isPending || isReplacingFile}
-                className="h-10 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
-              >
-                Lưu thay đổi
-              </button>
+            <div>
+              <label className="block text-xs font-medium mb-1">
+                Thay tệp ảnh khác (tùy chọn)
+              </label>
+              <label className="flex h-11 sm:h-10 items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/30 px-3 text-xs font-medium hover:bg-muted/60 cursor-pointer">
+                {isReplacingFile ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Đang tải ảnh mới...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    Chọn ảnh mới từ thiết bị
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  className="hidden"
+                  disabled={isReplacingFile}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleReplaceImageInModal(f);
+                  }}
+                />
+              </label>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
 
-      {/* Lightbox xem phóng to ảnh + hỗ trợ vuốt trái/phải trên điện thoại & iPad */}
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setEditingPhoto(null)}
+              className="h-10 rounded-xl px-4 text-sm font-medium hover:bg-muted cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isPending || isReplacingFile}
+              className="h-10 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+            >
+              Lưu thay đổi
+            </button>
+          </div>
+        </form>
+      </Dialog>
+
       {lightboxIndex !== null && activeAlbumPhotos[lightboxIndex] && (
         <div
           onClick={() => setLightboxIndex(null)}
