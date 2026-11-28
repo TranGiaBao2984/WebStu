@@ -32,31 +32,31 @@
 }
 
 :root {
-  --background: hsl(40 33% 98%);
-  --foreground: hsl(270 15% 15%);
+  --background: hsl(204 45% 97%);
+  --foreground: hsl(212 35% 15%);
   --card: hsl(0 0% 100%);
-  --card-foreground: hsl(270 15% 15%);
+  --card-foreground: hsl(212 35% 15%);
   --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(270 15% 15%);
-  --primary: oklch(0.40 0.105 338);
-  --primary-foreground: oklch(0.985 0.004 85);
-  --secondary: hsl(292 25% 94%);
-  --secondary-foreground: hsl(292 60% 25%);
-  --muted: hsl(40 20% 93%);
-  --muted-foreground: hsl(270 10% 42%);
-  --accent: hsl(292 30% 93%);
-  --accent-foreground: hsl(292 65% 32%);
-  --destructive: hsl(0 72% 51%);
+  --popover-foreground: hsl(212 35% 15%);
+  --primary: oklch(0.56 0.145 232);
+  --primary-foreground: oklch(0.99 0.002 220);
+  --secondary: hsl(202 65% 93%);
+  --secondary-foreground: hsl(205 78% 28%);
+  --muted: hsl(204 32% 93%);
+  --muted-foreground: hsl(212 16% 45%);
+  --accent: hsl(202 60% 94%);
+  --accent-foreground: hsl(205 80% 32%);
+  --destructive: hsl(0 74% 52%);
   --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(40 15% 88%);
-  --input: hsl(40 15% 86%);
-  --ring: oklch(0.40 0.105 338);
-  --chart-1: hsl(292 68% 46%);
-  --chart-2: hsl(262 60% 55%);
-  --chart-3: hsl(325 65% 52%);
-  --chart-4: hsl(38 85% 55%);
-  --chart-5: hsl(172 55% 42%);
-  --radius: 0.65rem;
+  --border: hsl(204 32% 89%);
+  --input: hsl(204 28% 87%);
+  --ring: oklch(0.56 0.145 232);
+  --chart-1: hsl(201 88% 45%);
+  --chart-2: hsl(188 78% 42%);
+  --chart-3: hsl(218 75% 55%);
+  --chart-4: hsl(38 88% 54%);
+  --chart-5: hsl(164 62% 42%);
+  --radius: 0.85rem;
 }
 
 @layer base {
@@ -64,7 +64,9 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    background-image: radial-gradient(circle at 0% 0%, hsl(199 78% 91% / 0.75), transparent 45%),
+      radial-gradient(circle at 100% 100%, hsl(210 72% 90% / 0.75), transparent 45%);
   }
 }
 
@@ -117,6 +119,7 @@ svg {
   html,
   body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #111111 !important;
     height: auto !important;
     overflow: visible !important;

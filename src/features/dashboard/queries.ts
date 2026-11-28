@@ -1,18 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { calcPaidPercent, formatVND } from "@/lib/money";
+import { formatVND } from "@/lib/money";
 import { parseTstzRange, getDateKeyHCM, formatDateVN } from "@/lib/date";
 import { getMonthlyFinanceReport, type FinanceMonthReport } from "@/features/finance/queries";
 import type { BookingStatusValue } from "@/features/bookings/schema";
-
-export interface DashboardBookingCard {
-  id: string;
-  shortCode: string;
-  title: string;
-  status: BookingStatusValue;
-  total_price: number;
-  clientName: string;
-  paidPercent: number;
-}
 
 export interface DashboardUpcomingSession {
   id: string;
@@ -23,6 +13,33 @@ export interface DashboardUpcomingSession {
   startIso: string;
   endIso: string;
   location: string | null;
+}
+
+export interface DashboardAlbumDueItem {
+  id: string;
+  title: string;
+  status: string;
+  dueDate: string | null;
+  isDueToday: boolean;
+  isOverdue: boolean;
+}
+
+export interface DashboardCalendarDayItem {
+  dateKey: string;
+  sessions: {
+    id: string;
+    bookingId: string;
+    shortCode: string;
+    title: string;
+    clientName: string;
+    startIso: string;
+    endIso: string;
+  }[];
+  dueAlbums: {
+    id: string;
+    title: string;
+    status: string;
+  }[];
 }
 
 export interface DashboardActionItem {
@@ -40,10 +57,13 @@ function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
 }
 
 export async function getDashboardSummary(monthStart: string, todayKey: string): Promise<{
-  bookings: DashboardBookingCard[];
-  upcomingSessions: DashboardUpcomingSession[];
-  financeReport: FinanceMonthReport | null;
+  todaySessionsCount: number;
+  albumsDueTodayCount: number;
   albumsWaitingCount: number;
+  upcomingSessions: DashboardUpcomingSession[];
+  dueAlbums: DashboardAlbumDueItem[];
+  calendarDays: Record<string, DashboardCalendarDayItem>;
+  financeReport: FinanceMonthReport | null;
   actionItems: DashboardActionItem[];
 }> {
   const supabase = await createClient();
@@ -70,7 +90,8 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     supabase
       .from("albums")
       .select("id, title, status, due_date")
-      .in("status", ["awaiting_client", "client_selecting", "client_done", "retouching"]),
+      .neq("status", "delivered")
+      .order("due_date", { ascending: true }),
   ]);
 
   if (bErr) throw new Error(bErr.message);
@@ -87,7 +108,7 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
 
   const actionItems: DashboardActionItem[] = [];
 
-  const bookings: DashboardBookingCard[] = (bookingRows ?? []).map((row) => {
+  for (const row of bookingRows ?? []) {
     const client = unwrapOne(row.clients as { name: string } | null);
     const total = Number(row.total_price ?? 0);
     const paid = paidMap.get(row.id) ?? 0;
@@ -105,17 +126,15 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
         ctaLabel: "Thu nốt",
       });
     }
+  }
 
-    return {
-      id: row.id,
-      shortCode,
-      title: row.title,
-      status: row.status,
-      total_price: total,
-      clientName,
-      paidPercent: calcPaidPercent(paid, total),
-    };
-  });
+  const calendarDays: Record<string, DashboardCalendarDayItem> = {};
+  const ensureDay = (key: string) => {
+    if (!calendarDays[key]) {
+      calendarDays[key] = { dateKey: key, sessions: [], dueAlbums: [] };
+    }
+    return calendarDays[key];
+  };
 
   const upcomingSessions: DashboardUpcomingSession[] = [];
   let todaySessionsCount = 0;
@@ -125,14 +144,8 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     if (!parsed) continue;
 
     const startIso = parsed.start.toISOString();
+    const endIso = parsed.end.toISOString();
     const sessionDay = getDateKeyHCM(startIso);
-    if (sessionDay < todayKey) continue;
-
-    if (sessionDay === todayKey) {
-      todaySessionsCount += 1;
-    }
-
-    if (upcomingSessions.length >= 6) continue;
 
     const b = unwrapOne(
       row.bookings as {
@@ -146,64 +159,109 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     if (!b) continue;
 
     const c = unwrapOne(b.clients);
-    upcomingSessions.push({
+    const shortCode = `#${b.code.slice(-6)}`;
+    const clientName = c?.name ?? "Khách lẻ";
+
+    ensureDay(sessionDay).sessions.push({
       id: row.id,
       bookingId: b.id,
-      shortCode: `#${b.code.slice(-6)}`,
-      bookingTitle: b.title,
-      clientName: c?.name ?? "Khách lẻ",
+      shortCode,
+      title: b.title,
+      clientName,
       startIso,
-      endIso: parsed.end.toISOString(),
-      location: row.location,
+      endIso,
     });
+
+    if (sessionDay < todayKey) continue;
+
+    if (sessionDay === todayKey) {
+      todaySessionsCount += 1;
+    }
+
+    if (upcomingSessions.length < 6) {
+      upcomingSessions.push({
+        id: row.id,
+        bookingId: b.id,
+        shortCode,
+        bookingTitle: b.title,
+        clientName,
+        startIso,
+        endIso,
+        location: row.location,
+      });
+    }
   }
 
-  if (todaySessionsCount > 0) {
-    actionItems.unshift({
-      id: "today-sessions",
-      tone: "info",
-      title: `Hôm nay có ${todaySessionsCount} ca chụp`,
-      detail: "Kiểm tra giờ hẹn, địa điểm và nhân sự trước khi xuất phát",
-      href: "/bookings/schedule",
-      ctaLabel: "Xem lịch",
-    });
-  }
-
+  let albumsDueTodayCount = 0;
   let albumsWaitingCount = 0;
+  const dueAlbums: DashboardAlbumDueItem[] = [];
+
   for (const al of albumRows ?? []) {
-    if (al.status === "client_done" || al.status === "retouching") {
+    if (["client_done", "retouching", "ready"].includes(al.status)) {
       albumsWaitingCount += 1;
     }
-    if (al.status === "client_done") {
+
+    if (al.due_date) {
+      ensureDay(al.due_date).dueAlbums.push({
+        id: al.id,
+        title: al.title,
+        status: al.status,
+      });
+    }
+
+    const isDueToday = al.due_date === todayKey;
+    const isOverdue = Boolean(al.due_date && al.due_date < todayKey);
+
+    if (isDueToday) {
+      albumsDueTodayCount += 1;
       actionItems.unshift({
-        id: `album-done-${al.id}`,
+        id: `album-today-${al.id}`,
         tone: "urgent",
-        title: `Khách đã chốt ảnh retouch: ${al.title}`,
-        detail: "Lấy danh sách mã ảnh và chuyển sang giai đoạn retouch",
+        title: `Hạn giao ảnh hôm nay: ${al.title}`,
+        detail: "Kiểm tra tiến độ retouch và bàn giao đúng hẹn cho khách",
         href: "/albums",
         ctaLabel: "Mở album",
       });
-    } else if (
-      al.due_date &&
-      al.due_date < todayKey &&
-      (al.status === "awaiting_client" || al.status === "client_selecting")
-    ) {
+    } else if (al.status === "client_done") {
+      actionItems.unshift({
+        id: `album-done-${al.id}`,
+        tone: "info",
+        title: `Khách đã chốt ảnh: ${al.title}`,
+        detail: "Lấy mã ảnh khách chọn và chuyển sang retouch",
+        href: "/albums",
+        ctaLabel: "Xem mã",
+      });
+    } else if (isOverdue && al.due_date) {
       actionItems.push({
         id: `album-overdue-${al.id}`,
         tone: "warning",
-        title: `Album quá hạn chọn ảnh (${formatDateVN(al.due_date)})`,
+        title: `Album quá hạn (${formatDateVN(al.due_date)})`,
         detail: al.title,
         href: "/albums",
-        ctaLabel: "Nhắc khách",
+        ctaLabel: "Xử lý",
+      });
+    }
+
+    if (isDueToday || isOverdue || ["client_done", "retouching", "ready"].includes(al.status)) {
+      dueAlbums.push({
+        id: al.id,
+        title: al.title,
+        status: al.status,
+        dueDate: al.due_date,
+        isDueToday,
+        isOverdue,
       });
     }
   }
 
   return {
-    bookings,
-    upcomingSessions,
-    financeReport,
+    todaySessionsCount,
+    albumsDueTodayCount,
     albumsWaitingCount,
+    upcomingSessions,
+    dueAlbums: dueAlbums.slice(0, 6),
+    calendarDays,
+    financeReport,
     actionItems: actionItems.slice(0, 6),
   };
 }
