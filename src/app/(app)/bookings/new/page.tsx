@@ -16,11 +16,10 @@ export default async function NewBookingPage({
   const validClientId =
     clientId && clients.some((c) => c.id === clientId) ? clientId : undefined;
 
-  const activePackages = packages.filter((p) => p.is_active);
   return (
     <NewBookingForm
       clients={clients}
-      packages={activePackages}
+      packages={packages}
       defaultClientId={validClientId}
     />
   );

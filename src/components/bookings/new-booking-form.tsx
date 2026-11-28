@@ -1,22 +1,39 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  Pencil,
+  Trash2,
+  SlidersHorizontal,
+  Check,
+  X,
+} from "lucide-react";
 import { createBookingSchema, type CreateBookingInput } from "@/features/bookings/schema";
 import { createBookingAction } from "@/features/bookings/actions";
+import {
+  createServicePackageAction,
+  updateServicePackageAction,
+  toggleServicePackageActiveAction,
+  deleteServicePackageAction,
+} from "@/features/settings/actions";
 import type { ClientRow } from "@/features/clients/queries";
 import type { ServicePackageRow } from "@/features/settings/queries";
 import { formatVND, formatVNDInput, parseVNDInput } from "@/lib/money";
 import { getDateKeyHCM } from "@/lib/date";
 import { vi } from "@/i18n/vi";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function NewBookingForm({
@@ -30,6 +47,13 @@ export function NewBookingForm({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { confirm } = useConfirm();
+  const [packageList, setPackageList] = useState<ServicePackageRow[]>(packages);
+  const [showPackageManager, setShowPackageManager] = useState(false);
+  const [editingPkgId, setEditingPkgId] = useState<string | null>(null);
+  const [pkgNameInput, setPkgNameInput] = useState("");
+  const [pkgPriceInput, setPkgPriceInput] = useState(0);
+  const [isPkgPending, startPkgTransition] = useTransition();
 
   const form = useForm<CreateBookingInput>({
     resolver: zodResolver(createBookingSchema),
@@ -59,12 +83,124 @@ export function NewBookingForm({
   const customItemAmount = useWatch({ control: form.control, name: "custom_item_amount" }) ?? 0;
   const depositAmount = useWatch({ control: form.control, name: "deposit_amount" }) ?? 0;
 
-  const handlePackageChange = (pkgId: string) => {
+  const activePackages = packageList.filter((p) => p.is_active);
+
+  const handlePackageChange = (pkgId: string, listOverride?: ServicePackageRow[]) => {
     form.setValue("package_id", pkgId);
-    const found = packages.find((p) => p.id === pkgId);
+    const source = listOverride ?? packageList;
+    const found = source.find((p) => p.id === pkgId);
     if (found && !form.getValues("title")) {
       form.setValue("title", found.name);
     }
+  };
+
+  const resetPkgEditor = () => {
+    setEditingPkgId(null);
+    setPkgNameInput("");
+    setPkgPriceInput(0);
+  };
+
+  const startEditPackage = (pkg: ServicePackageRow) => {
+    setEditingPkgId(pkg.id);
+    setPkgNameInput(pkg.name);
+    setPkgPriceInput(Number(pkg.price ?? 0));
+    setShowPackageManager(true);
+  };
+
+  const handleSavePackage = () => {
+    const cleanName = pkgNameInput.trim();
+    if (!cleanName) {
+      toast.error("Vui lòng nhập tên gói dịch vụ.");
+      return;
+    }
+
+    startPkgTransition(async () => {
+      if (editingPkgId) {
+        const current = packageList.find((p) => p.id === editingPkgId);
+        const res = await updateServicePackageAction(editingPkgId, {
+          name: cleanName,
+          price: pkgPriceInput,
+          is_active: current?.is_active ?? true,
+        });
+        if (!res.ok) {
+          toast.error(res.message);
+          return;
+        }
+        const nextList = packageList.map((p) => (p.id === editingPkgId ? res.data : p));
+        setPackageList(nextList);
+        if (res.data.is_active) {
+          form.setValue("package_id", res.data.id);
+          form.setValue("title", res.data.name);
+        }
+        toast.success("Đã cập nhật và chọn gói dịch vụ.");
+        resetPkgEditor();
+        router.refresh();
+      } else {
+        const res = await createServicePackageAction({
+          name: cleanName,
+          price: pkgPriceInput,
+          is_active: true,
+        });
+        if (!res.ok) {
+          toast.error(res.message);
+          return;
+        }
+        const nextList = [...packageList, res.data];
+        setPackageList(nextList);
+        form.setValue("package_id", res.data.id);
+        form.setValue("title", res.data.name);
+        toast.success(`Đã thêm và chọn gói "${res.data.name}".`);
+        resetPkgEditor();
+        router.refresh();
+      }
+    });
+  };
+
+  const handleTogglePkgActive = (pkg: ServicePackageRow) => {
+    startPkgTransition(async () => {
+      const nextActive = !pkg.is_active;
+      const res = await toggleServicePackageActiveAction(pkg.id, nextActive);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      const nextList = packageList.map((p) =>
+        p.id === pkg.id ? { ...p, is_active: nextActive } : p
+      );
+      setPackageList(nextList);
+      if (!nextActive && selectedPackageId === pkg.id) {
+        form.setValue("package_id", "");
+      }
+      toast.success(nextActive ? "Đã kích hoạt gói dịch vụ." : "Đã tạm ẩn gói dịch vụ.");
+      router.refresh();
+    });
+  };
+
+  const handleDeletePkg = async (pkg: ServicePackageRow) => {
+    const confirmed = await confirm({
+      title: "Xóa gói dịch vụ",
+      description: `Bạn có chắc muốn xóa gói "${pkg.name}" khỏi danh sách không?`,
+      confirmText: "Xóa gói",
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+
+    startPkgTransition(async () => {
+      const res = await deleteServicePackageAction(pkg.id);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      setPackageList((prev) => prev.filter((p) => p.id !== pkg.id));
+      if (selectedPackageId === pkg.id) {
+        form.setValue("package_id", "");
+      }
+      if (editingPkgId === pkg.id) {
+        resetPkgEditor();
+      }
+      toast.success("Đã xóa gói dịch vụ.");
+      router.refresh();
+    });
   };
 
   const onSubmit = async (values: CreateBookingInput) => {
@@ -172,25 +308,189 @@ export function NewBookingForm({
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle className="text-base">Nội dung buổi chụp & Gói dịch vụ</CardTitle>
+            <Button
+              type="button"
+              size="sm"
+              variant={showPackageManager ? "secondary" : "outline"}
+              onClick={() => {
+                setShowPackageManager((v) => !v);
+                resetPkgEditor();
+              }}
+            >
+              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+              {showPackageManager ? "Đóng quản lý gói" : "Thêm / Sửa gói dịch vụ"}
+            </Button>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Khung CRUD Gói dịch vụ trực tiếp & Chọn luôn */}
+            {showPackageManager && (
+              <div className="space-y-3 rounded-xl border border-[#0297DE]/30 bg-[#f4f9fd] p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0297DE]">
+                    {editingPkgId ? "Chỉnh sửa gói dịch vụ" : "Thêm gói dịch vụ mới & chọn luôn"}
+                  </p>
+                  {editingPkgId && (
+                    <button
+                      type="button"
+                      onClick={resetPkgEditor}
+                      className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Hủy sửa
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
+                  <Input
+                    placeholder="Tên gói (VD: Chụp Kỷ Yếu Concept Studio)"
+                    value={pkgNameInput}
+                    onChange={(e) => setPkgNameInput(e.target.value)}
+                  />
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    className="tabular-nums"
+                    placeholder="Giá gói (VND)"
+                    value={formatVNDInput(pkgPriceInput)}
+                    onChange={(e) => setPkgPriceInput(parseVNDInput(e.target.value))}
+                  />
+                  <Button
+                    type="button"
+                    disabled={isPkgPending}
+                    onClick={handleSavePackage}
+                    className="bg-[#0297DE] text-white hover:bg-[#0281be]"
+                  >
+                    {editingPkgId ? (
+                      <>
+                        <Check className="mr-1.5 h-4 w-4" />
+                        Cập nhật & Chọn
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="mr-1.5 h-4 w-4" />
+                        Thêm & Chọn luôn
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {packageList.length > 0 && (
+                  <div className="divide-y divide-[#d8ebf8] rounded-lg border border-[#d8ebf8] bg-white">
+                    {packageList.map((pkg) => {
+                      const isCurrent = selectedPackageId === pkg.id;
+                      return (
+                        <div
+                          key={pkg.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="font-semibold text-slate-800 truncate">
+                              {pkg.name}
+                            </span>
+                            <span className="font-bold text-[#0297DE]">
+                              {formatVND(pkg.price)}
+                            </span>
+                            {!pkg.is_active && (
+                              <Badge variant="secondary" className="text-[10px]">
+                                Đang ẩn
+                              </Badge>
+                            )}
+                            {isCurrent && (
+                              <Badge className="bg-[#D03995] text-white text-[10px]">
+                                Đang chọn
+                              </Badge>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            {pkg.is_active && !isCurrent && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs text-[#0297DE] hover:bg-[#e6f5fd]"
+                                onClick={() => {
+                                  form.setValue("package_id", pkg.id);
+                                  form.setValue("title", pkg.name);
+                                }}
+                              >
+                                Chọn
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs text-slate-500"
+                              disabled={isPkgPending}
+                              onClick={() => handleTogglePkgActive(pkg)}
+                            >
+                              {pkg.is_active ? "Ẩn" : "Hiện"}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7"
+                              disabled={isPkgPending}
+                              onClick={() => startEditPackage(pkg)}
+                              title="Sửa gói"
+                            >
+                              <Pencil className="h-3.5 w-3.5 text-slate-600" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7"
+                              disabled={isPkgPending}
+                              onClick={() => handleDeletePkg(pkg)}
+                              title="Xóa gói"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.selectPackage}</Label>
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
-                  value={selectedPackageId}
-                  onChange={(e) => handlePackageChange(e.target.value)}
-                >
-                  <option value="">{vi.bookings.form.noPackageOption}</option>
-                  {packages.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} — {formatVND(p.price)}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex gap-2">
+                  <select
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                    value={selectedPackageId}
+                    onChange={(e) => handlePackageChange(e.target.value)}
+                  >
+                    <option value="">{vi.bookings.form.noPackageOption}</option>
+                    {activePackages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} — {formatVND(p.price)}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="shrink-0"
+                    onClick={() => {
+                      resetPkgEditor();
+                      setShowPackageManager(true);
+                    }}
+                    title="Thêm nhanh gói dịch vụ mới"
+                  >
+                    <Plus className="h-4 w-4 text-[#0297DE]" />
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-1.5">

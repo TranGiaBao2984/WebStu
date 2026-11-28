@@ -116,19 +116,20 @@ export function AppShell({
         return (
           <Link
             key={item.href}
-            href={item.href} prefetch={true}
+            href={item.href}
+            prefetch={true}
             onClick={onNavigate}
             className={cn(
               "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
               active
-                ? "bg-gradient-to-r from-sky-600 to-cyan-500 text-white shadow-sm shadow-sky-500/25"
-                : "text-slate-600 hover:bg-sky-50 hover:text-sky-700"
+                ? "bg-[#0297DE] text-white shadow-sm shadow-[#0297DE]/25"
+                : "text-slate-600 hover:bg-[#0297DE]/8 hover:text-[#0297DE]"
             )}
           >
             <Icon
               className={cn(
                 "h-4 w-4 shrink-0",
-                active ? "text-white" : "text-sky-600/75"
+                active ? "text-white" : "text-[#0297DE]"
               )}
             />
             <span>{item.label}</span>
@@ -150,15 +151,15 @@ export function AppShell({
               className={cn(
                 "flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer",
                 groupHasActive && !isOpen
-                  ? "bg-sky-50 text-sky-700 font-semibold"
-                  : "text-slate-600 hover:bg-sky-50/80 hover:text-sky-700"
+                  ? "bg-[#0297DE]/10 text-[#0297DE] font-semibold"
+                  : "text-slate-600 hover:bg-[#0297DE]/8 hover:text-[#0297DE]"
               )}
             >
               <span className="flex items-center gap-3">
                 <GroupIcon
                   className={cn(
                     "h-4 w-4 shrink-0",
-                    groupHasActive && !isOpen ? "text-sky-600" : "text-sky-600/75"
+                    group.key === "profile" ? "text-[#D03995]" : "text-[#0297DE]"
                   )}
                 />
                 <span>{group.title}</span>
@@ -166,7 +167,7 @@ export function AppShell({
               <ChevronDown
                 className={cn(
                   "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200",
-                  isOpen && "rotate-180 text-sky-600"
+                  isOpen && "rotate-180 text-[#0297DE]"
                 )}
               />
             </button>
@@ -178,13 +179,14 @@ export function AppShell({
                   return (
                     <Link
                       key={sub.href}
-                      href={sub.href} prefetch={true}
+                      href={sub.href}
+                      prefetch={true}
                       onClick={onNavigate}
                       className={cn(
                         "block rounded-xl px-3.5 py-2 text-sm transition-all",
                         active
-                          ? "bg-gradient-to-r from-sky-600 to-cyan-500 text-white font-medium shadow-sm shadow-sky-500/20"
-                          : "text-slate-600 hover:bg-sky-50 hover:text-sky-700"
+                          ? "bg-[#0297DE] text-white font-medium shadow-sm shadow-[#0297DE]/20"
+                          : "text-slate-600 hover:bg-[#0297DE]/8 hover:text-[#0297DE]"
                       )}
                     >
                       {sub.label}
@@ -204,19 +206,20 @@ export function AppShell({
           return (
             <Link
               key={item.href}
-              href={item.href} prefetch={true}
+              href={item.href}
+              prefetch={true}
               onClick={onNavigate}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
                 active
-                  ? "bg-gradient-to-r from-sky-600 to-cyan-500 text-white shadow-sm shadow-sky-500/25"
-                  : "text-slate-600 hover:bg-sky-50 hover:text-sky-700"
+                  ? "bg-[#0297DE] text-white shadow-sm shadow-[#0297DE]/25"
+                  : "text-slate-600 hover:bg-[#0297DE]/8 hover:text-[#0297DE]"
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  active ? "text-white" : "text-sky-600/75"
+                  active ? "text-white" : "text-[#0297DE]"
                 )}
               />
               <span>{item.label}</span>
@@ -229,11 +232,11 @@ export function AppShell({
 
   return (
     <div className="min-h-screen lg:p-4 print:p-0">
-      <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col bg-[#f5fafe]/90 lg:min-h-[calc(100vh-2rem)] lg:flex-row lg:overflow-hidden lg:rounded-3xl lg:border lg:border-white/80 lg:shadow-[0_20px_50px_-15px_rgba(2,132,199,0.14)] print:block print:rounded-none print:border-none print:bg-white print:shadow-none">
+      <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col bg-[#f7fbfe]/95 lg:min-h-[calc(100vh-2rem)] lg:flex-row lg:overflow-hidden lg:rounded-3xl lg:border lg:border-white lg:shadow-[0_20px_50px_-15px_rgba(2,151,222,0.14)] print:block print:rounded-none print:border-none print:bg-white print:shadow-none">
         {/* Sidebar cố định trên Laptop / Desktop (>= 1024px) */}
-        <aside className="hidden w-64 shrink-0 border-r border-sky-100/90 bg-white/95 backdrop-blur-md lg:flex lg:flex-col print:hidden">
+        <aside className="hidden w-64 shrink-0 border-r border-[#e1f0fa] bg-white lg:flex lg:flex-col print:hidden">
           <div className="flex h-20 items-center gap-3 px-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-white shadow-sm shadow-sky-500/25">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#0297DE] to-[#D03995] text-white shadow-sm shadow-[#0297DE]/25">
               <Camera className="h-5 w-5" />
             </div>
             <StudioNameText
@@ -246,7 +249,7 @@ export function AppShell({
             {renderNavSections()}
           </nav>
 
-          <div className="border-t border-sky-100/80 p-4">
+          <div className="border-t border-[#e1f0fa] p-4">
             <form action={logoutAction}>
               <Button
                 type="submit"
@@ -261,17 +264,17 @@ export function AppShell({
         </aside>
 
         {/* Header trên Điện thoại & iPad (< 1024px) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sky-100 bg-white/95 px-4 backdrop-blur lg:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#e1f0fa] bg-white/95 px-4 backdrop-blur lg:hidden print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Mở menu điều hướng"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-100 bg-sky-50/60 text-slate-700 hover:bg-sky-100 cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#d8ebf8] bg-[#f4f9fd] text-slate-700 hover:bg-[#e6f5fd] cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-cyan-500 text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0297DE] to-[#D03995] text-white">
               <Camera className="h-4 w-4" />
             </div>
             <StudioNameText
@@ -285,7 +288,7 @@ export function AppShell({
               href="/bookings/new"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-8 rounded-lg bg-gradient-to-r from-sky-600 to-cyan-500 px-2.5 text-xs text-white"
+                "h-8 rounded-lg bg-[#0297DE] px-2.5 text-xs text-white hover:bg-[#0281be]"
               )}
             >
               <Plus className="mr-1 h-3.5 w-3.5" />
@@ -307,11 +310,11 @@ export function AppShell({
           >
             <aside
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-72 max-w-[82vw] flex-col bg-white shadow-2xl border-r border-sky-100"
+              className="flex h-full w-72 max-w-[82vw] flex-col bg-white shadow-2xl border-r border-[#e1f0fa]"
             >
-              <div className="flex h-14 items-center justify-between border-b border-sky-100 px-4">
+              <div className="flex h-14 items-center justify-between border-b border-[#e1f0fa] px-4">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-cyan-500 text-white">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0297DE] to-[#D03995] text-white">
                     <Camera className="h-4 w-4" />
                   </div>
                   <StudioNameText
@@ -323,7 +326,7 @@ export function AppShell({
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Đóng menu"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-sky-50 cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#e6f5fd] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -333,7 +336,7 @@ export function AppShell({
                 {renderNavSections(() => setMobileMenuOpen(false))}
               </nav>
 
-              <div className="border-t border-sky-100 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <div className="border-t border-[#e1f0fa] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                 <form action={logoutAction}>
                   <Button
                     type="submit"
@@ -350,15 +353,18 @@ export function AppShell({
         )}
 
         <main className="flex-1 min-w-0 pb-22 md:pb-8 print:pb-0">
-          {/* Thanh topbar phong cách CoachPro trên Desktop */}
-          <div className="hidden h-20 items-center justify-between border-b border-sky-100/70 bg-white/55 px-8 backdrop-blur-xs lg:flex print:hidden">
-            <div>
-              <p className="text-xs font-medium text-sky-700">
-                Chào mừng trở lại Studio 👋
-              </p>
-              <p className="text-xs text-slate-500">
-                Không gian quản lý vận hành, lịch chụp & bàn giao ảnh
-              </p>
+          {/* Thanh topbar trên Desktop */}
+          <div className="hidden h-20 items-center justify-between border-b border-[#e1f0fa] bg-white/80 px-8 backdrop-blur-xs lg:flex print:hidden">
+            <div className="flex items-center gap-3">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#D03995]" />
+              <div>
+                <p className="text-xs font-semibold text-slate-800">
+                  Chào mừng trở lại Studio
+                </p>
+                <p className="text-xs text-slate-500">
+                  Quản lý lịch chụp, bàn giao album & doanh thu
+                </p>
+              </div>
             </div>
 
             <div className="flex items-center gap-3">
@@ -366,7 +372,7 @@ export function AppShell({
                 href="/bookings/new"
                 className={cn(
                   buttonVariants({ size: "sm" }),
-                  "rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 px-4 text-white shadow-sm shadow-sky-500/20 hover:opacity-95"
+                  "rounded-xl bg-[#0297DE] px-4 text-white shadow-sm shadow-[#0297DE]/25 hover:bg-[#0281be]"
                 )}
               >
                 <Plus className="mr-1.5 h-4 w-4" />
@@ -374,9 +380,9 @@ export function AppShell({
               </Link>
               <Link
                 href="/settings"
-                className="flex items-center gap-2.5 rounded-full border border-sky-100 bg-white py-1 pl-1.5 pr-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-sky-300"
+                className="flex items-center gap-2.5 rounded-full border border-[#d8ebf8] bg-white py-1 pl-1.5 pr-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-[#0297DE]"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-cyan-500 text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#0297DE] to-[#D03995] text-white">
                   <Camera className="h-3.5 w-3.5" />
                 </span>
                 <StudioNameText
@@ -391,7 +397,7 @@ export function AppShell({
         </main>
 
         {/* Thanh điều hướng nhanh dưới đáy trên Điện thoại (< 768px) */}
-        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-sky-100 bg-white/95 backdrop-blur pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden print:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#e1f0fa] bg-white/95 backdrop-blur pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden print:hidden">
           {[
             { href: "/dashboard", label: "Tổng quan", icon: LayoutGrid },
             { href: "/bookings", label: "Đặt lịch", icon: CalendarCheck },
@@ -403,10 +409,11 @@ export function AppShell({
             return (
               <Link
                 key={item.href}
-                href={item.href} prefetch={true}
+                href={item.href}
+                prefetch={true}
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 py-1 px-1 text-[10px] font-medium",
-                  active ? "text-sky-600 font-semibold" : "text-slate-500"
+                  active ? "text-[#0297DE] font-semibold" : "text-slate-500"
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -418,7 +425,7 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center gap-1 py-1 px-1 text-[10px] font-medium text-slate-500 hover:text-sky-600 cursor-pointer"
+            className="flex flex-col items-center justify-center gap-1 py-1 px-1 text-[10px] font-medium text-slate-500 hover:text-[#0297DE] cursor-pointer"
           >
             <Menu className="h-4 w-4 shrink-0" />
             <span>Thêm</span>

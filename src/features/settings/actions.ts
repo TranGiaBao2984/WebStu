@@ -6,6 +6,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { defineAction, requireUser, UnauthorizedActionError } from "@/lib/auth";
 import { mapDbError } from "@/lib/db-errors";
 import { uuidSchema } from "@/lib/validation";
+import type { ServicePackageRow } from "./queries";
 import {
   studioSettingsSchema,
   servicePackageSchema,
@@ -34,24 +35,77 @@ export const updateStudioSettingsAction = defineAction<StudioSettingsInput, void
   }
 );
 
-export const createServicePackageAction = defineAction<ServicePackageInput, void>(
+export const createServicePackageAction = defineAction<ServicePackageInput, ServicePackageRow>(
   servicePackageSchema,
   async (data, { supabase }) => {
-    const { error } = await supabase.from("service_packages").insert({
-      name: data.name,
-      price: data.price,
-      is_active: data.is_active,
-    });
+    const { data: created, error } = await supabase
+      .from("service_packages")
+      .insert({
+        name: data.name,
+        price: data.price,
+        is_active: data.is_active,
+      })
+      .select("*")
+      .single();
 
-    if (error) {
+    if (error || !created) {
       return fail("DB_ERROR", mapDbError(error));
     }
 
     revalidatePath("/settings");
     revalidatePath("/bookings/new");
-    return ok();
+    return ok(created);
   }
 );
+
+export async function updateServicePackageAction(
+  id: string,
+  input: ServicePackageInput
+): Promise<ActionResult<ServicePackageRow>> {
+  let ctx;
+  try {
+    ctx = await requireUser();
+  } catch (err) {
+    return fail(
+      "UNAUTHORIZED",
+      err instanceof UnauthorizedActionError
+        ? err.message
+        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    );
+  }
+
+  const parsedId = uuidSchema.safeParse(id);
+  if (!parsedId.success) {
+    return fail("VALIDATION_ERROR", "Mã gói dịch vụ không hợp lệ.");
+  }
+
+  const parsed = servicePackageSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Dữ liệu gói dịch vụ không hợp lệ."
+    );
+  }
+
+  const { data: updated, error } = await ctx.supabase
+    .from("service_packages")
+    .update({
+      name: parsed.data.name,
+      price: parsed.data.price,
+      is_active: parsed.data.is_active,
+    })
+    .eq("id", parsedId.data)
+    .select("*")
+    .single();
+
+  if (error || !updated) {
+    return fail("DB_ERROR", mapDbError(error));
+  }
+
+  revalidatePath("/settings");
+  revalidatePath("/bookings/new");
+  return ok(updated);
+}
 
 export async function toggleServicePackageActiveAction(
   id: string,
