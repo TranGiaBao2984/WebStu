@@ -116,7 +116,7 @@ export function AppShell({
         return (
           <Link
             key={item.href}
-            href={item.href}
+            href={item.href} prefetch={true}
             onClick={onNavigate}
             className={cn(
               "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
@@ -178,7 +178,7 @@ export function AppShell({
                   return (
                     <Link
                       key={sub.href}
-                      href={sub.href}
+                      href={sub.href} prefetch={true}
                       onClick={onNavigate}
                       className={cn(
                         "block rounded-xl px-3.5 py-2 text-sm transition-all",
@@ -204,7 +204,7 @@ export function AppShell({
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={item.href} prefetch={true}
               onClick={onNavigate}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
@@ -403,7 +403,7 @@ export function AppShell({
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={item.href} prefetch={true}
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 py-1 px-1 text-[10px] font-medium",
                   active ? "text-sky-600 font-semibold" : "text-slate-500"

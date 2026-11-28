@@ -31,7 +31,10 @@ export async function listClientsWithStats(search?: string): Promise<ClientWithS
   const [{ data: clients, error: clientErr }, { data: bookings, error: bookErr }] =
     await Promise.all([
       query,
-      supabase.from("bookings").select("client_id, status, total_price"),
+      supabase
+        .from("bookings")
+        .select("client_id, status, total_price")
+        .neq("status", "cancelled"),
     ]);
 
   if (clientErr) throw new Error(clientErr.message);
@@ -39,7 +42,6 @@ export async function listClientsWithStats(search?: string): Promise<ClientWithS
 
   const statsMap = new Map<string, { sessionsCount: number; totalSpent: number }>();
   for (const b of bookings ?? []) {
-    if (b.status === "cancelled") continue;
     const prev = statsMap.get(b.client_id) ?? { sessionsCount: 0, totalSpent: 0 };
     prev.sessionsCount += 1;
     if (b.status === "completed") {

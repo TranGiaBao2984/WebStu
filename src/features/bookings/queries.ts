@@ -41,7 +41,7 @@ export async function listBookings(filters?: {
 
   const [{ data: rows, error }, { data: financials, error: finErr }] = await Promise.all([
     query,
-    supabase.from("v_booking_financials").select("*"),
+    supabase.from("v_booking_financials").select("booking_id, paid, remaining"),
   ]);
 
   if (error) throw new Error(error.message);
@@ -127,7 +127,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetailData | 
     supabase.from("booking_items").select("*").eq("booking_id", id).order("id", { ascending: true }),
     supabase.from("booking_sessions").select("*").eq("booking_id", id).order("during", { ascending: true }),
     supabase.from("payments").select("*").eq("booking_id", id).order("paid_at", { ascending: false }),
-    supabase.from("v_booking_financials").select("*").eq("booking_id", id).maybeSingle(),
+    supabase.from("v_booking_financials").select("paid, remaining").eq("booking_id", id).maybeSingle(),
   ]);
 
   if (bErr) throw new Error(bErr.message);
@@ -192,7 +192,8 @@ export async function listAllScheduleSessions(): Promise<ScheduleSessionItem[]> 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("booking_sessions")
-    .select("*, bookings(id, code, title, status, clients(name, phone))")
+    .select("id, during, location, crew_note, bookings!inner(id, code, title, status, clients(name, phone))")
+    .neq("bookings.status", "cancelled")
     .order("during", { ascending: true });
 
   if (error) throw new Error(error.message);
@@ -211,7 +212,7 @@ export async function listAllScheduleSessions(): Promise<ScheduleSessionItem[]> 
         clients: { name: string; phone: string | null } | null;
       } | null
     );
-    if (!b || b.status === "cancelled") continue;
+    if (!b) continue;
 
     const c = unwrapOne(b.clients);
     result.push({

@@ -69,18 +69,21 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
   const supabase = await createClient();
 
   const [
-    { data: bookingRows, error: bErr },
-    { data: finRows, error: fErr },
+    { data: completedBookingRows, error: bErr },
+    { data: debtFinRows, error: fErr },
     { data: sessionRows, error: sErr },
     financeReport,
     { data: albumRows, error: aErr },
   ] = await Promise.all([
     supabase
       .from("bookings")
-      .select("id, code, title, status, total_price, clients(name)")
-      .neq("status", "cancelled")
+      .select("id, code, title, total_price, clients(name)")
+      .eq("status", "completed")
       .order("created_at", { ascending: false }),
-    supabase.from("v_booking_financials").select("booking_id, paid"),
+    supabase
+      .from("v_booking_financials")
+      .select("booking_id, paid, remaining")
+      .gt("remaining", 0),
     supabase
       .from("booking_sessions")
       .select("id, during, location, bookings!inner(id, code, title, status, clients(name))")
@@ -100,7 +103,7 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
   if (aErr) throw new Error(aErr.message);
 
   const paidMap = new Map<string, number>();
-  for (const f of finRows ?? []) {
+  for (const f of debtFinRows ?? []) {
     if (f.booking_id) {
       paidMap.set(f.booking_id, Number(f.paid ?? 0));
     }
@@ -108,24 +111,25 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
 
   const actionItems: DashboardActionItem[] = [];
 
-  for (const row of bookingRows ?? []) {
+  for (const row of completedBookingRows ?? []) {
+    if (!paidMap.has(row.id)) continue;
     const client = unwrapOne(row.clients as { name: string } | null);
     const total = Number(row.total_price ?? 0);
     const paid = paidMap.get(row.id) ?? 0;
     const remaining = Math.max(0, total - paid);
+    if (remaining <= 0) continue;
+
     const shortCode = `#${row.code.slice(-6)}`;
     const clientName = client?.name ?? "Khách lẻ";
 
-    if (row.status === "completed" && remaining > 0) {
-      actionItems.push({
-        id: `debt-${row.id}`,
-        tone: "warning",
-        title: `Lịch hoàn thành còn nợ ${formatVND(remaining)}`,
-        detail: `${shortCode} • ${row.title} (${clientName})`,
-        href: `/bookings/${row.id}`,
-        ctaLabel: "Thu nốt",
-      });
-    }
+    actionItems.push({
+      id: `debt-${row.id}`,
+      tone: "warning",
+      title: `Lịch hoàn thành còn nợ ${formatVND(remaining)}`,
+      detail: `${shortCode} • ${row.title} (${clientName})`,
+      href: `/bookings/${row.id}`,
+      ctaLabel: "Thu nốt",
+    });
   }
 
   const calendarDays: Record<string, DashboardCalendarDayItem> = {};
