@@ -326,9 +326,9 @@ export function NewBookingForm({
           <CardContent className="space-y-4">
             {/* Khung CRUD Gói dịch vụ trực tiếp & Chọn luôn */}
             {showPackageManager && (
-              <div className="space-y-3 rounded-xl border border-[#0297DE]/30 bg-[#f4f9fd] p-4">
+              <div className="space-y-3 rounded-xl border border-[#3b8ce2]/30 bg-[#eff6fd] p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#0297DE]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#3b8ce2]">
                     {editingPkgId ? "Chỉnh sửa gói dịch vụ" : "Thêm gói dịch vụ mới & chọn luôn"}
                   </p>
                   {editingPkgId && (
@@ -361,7 +361,7 @@ export function NewBookingForm({
                     type="button"
                     disabled={isPkgPending}
                     onClick={handleSavePackage}
-                    className="bg-[#0297DE] text-white hover:bg-[#0281be]"
+                    className="bg-[#3b8ce2] text-white hover:bg-[#2573c7]"
                   >
                     {editingPkgId ? (
                       <>
@@ -378,7 +378,7 @@ export function NewBookingForm({
                 </div>
 
                 {packageList.length > 0 && (
-                  <div className="divide-y divide-[#d8ebf8] rounded-lg border border-[#d8ebf8] bg-white">
+                  <div className="divide-y divide-[#d7e8f8] rounded-lg border border-[#d7e8f8] bg-white">
                     {packageList.map((pkg) => {
                       const isCurrent = selectedPackageId === pkg.id;
                       return (
@@ -390,7 +390,7 @@ export function NewBookingForm({
                             <span className="font-semibold text-slate-800 truncate">
                               {pkg.name}
                             </span>
-                            <span className="font-bold text-[#0297DE]">
+                            <span className="font-bold text-[#3b8ce2]">
                               {formatVND(pkg.price)}
                             </span>
                             {!pkg.is_active && (
@@ -399,7 +399,7 @@ export function NewBookingForm({
                               </Badge>
                             )}
                             {isCurrent && (
-                              <Badge className="bg-[#D03995] text-white text-[10px]">
+                              <Badge className="bg-[#3b8ce2] text-white text-[10px]">
                                 Đang chọn
                               </Badge>
                             )}
@@ -411,7 +411,7 @@ export function NewBookingForm({
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 px-2 text-xs text-[#0297DE] hover:bg-[#e6f5fd]"
+                                className="h-7 px-2 text-xs text-[#3b8ce2] hover:bg-[#e3f1fd]"
                                 onClick={() => {
                                   form.setValue("package_id", pkg.id);
                                   form.setValue("title", pkg.name);
@@ -488,7 +488,7 @@ export function NewBookingForm({
                     }}
                     title="Thêm nhanh gói dịch vụ mới"
                   >
-                    <Plus className="h-4 w-4 text-[#0297DE]" />
+                    <Plus className="h-4 w-4 text-[#3b8ce2]" />
                   </Button>
                 </div>
               </div>
