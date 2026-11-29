@@ -1,5 +1,4 @@
 "use client";
-
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import {
   Camera,

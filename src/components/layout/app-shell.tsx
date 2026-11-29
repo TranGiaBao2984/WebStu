@@ -1,5 +1,4 @@
 "use client";
-
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
