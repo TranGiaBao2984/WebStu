@@ -1,4 +1,5 @@
 "use client";
+
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,14 +40,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-type ClientTierKey = "all" | "vip" | "returning" | "new";
-
-function getClientTier(c: ClientWithStats): Exclude<ClientTierKey, "all"> {
-  if (c.sessionsCount >= 3 || c.totalSpent >= 10_000_000) return "vip";
-  if (c.sessionsCount >= 2) return "returning";
-  return "new";
-}
-
 export function ClientsClient({
   initialClients,
   initialSearch,
@@ -58,7 +51,6 @@ export function ClientsClient({
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [searchInput, setSearchInput] = useState(initialSearch);
-  const [activeTier, setActiveTier] = useState<ClientTierKey>("all");
   const [showForm, setShowForm] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientWithStats | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -70,9 +62,6 @@ export function ClientsClient({
     let newThisMonth = 0;
     let returningCount = 0;
     let totalRevenue = 0;
-    let vipCount = 0;
-    let loyalOnlyCount = 0;
-    let newTierCount = 0;
 
     for (const c of initialClients) {
       if (c.created_at && c.created_at.startsWith(currentMonthKey)) {
@@ -82,11 +71,6 @@ export function ClientsClient({
         returningCount += 1;
       }
       totalRevenue += Number(c.totalSpent ?? 0);
-
-      const tier = getClientTier(c);
-      if (tier === "vip") vipCount += 1;
-      else if (tier === "returning") loyalOnlyCount += 1;
-      else newTierCount += 1;
     }
 
     return {
@@ -94,26 +78,19 @@ export function ClientsClient({
       newThisMonth,
       returningCount,
       totalRevenue,
-      vipCount,
-      loyalOnlyCount,
-      newTierCount,
     };
   }, [currentMonthKey, initialClients]);
 
   const filteredClients = useMemo(() => {
     const q = searchInput.trim().toLowerCase();
-    return initialClients.filter((c) => {
-      if (activeTier !== "all" && getClientTier(c) !== activeTier) {
-        return false;
-      }
-      if (!q) return true;
-      return (
+    if (!q) return initialClients;
+    return initialClients.filter(
+      (c) =>
         c.name.toLowerCase().includes(q) ||
         (c.phone ?? "").toLowerCase().includes(q) ||
         (c.source ?? "").toLowerCase().includes(q)
-      );
-    });
-  }, [activeTier, initialClients, searchInput]);
+    );
+  }, [initialClients, searchInput]);
 
   const form = useForm<ClientInput>({
     resolver: zodResolver(clientSchema),
@@ -201,37 +178,20 @@ export function ClientsClient({
     }
 
     const rows: (string | number | null | undefined)[][] = [
-      [...vi.clients.list.csvHeaders],
-      ...filteredClients.map((c) => {
-        const tier = getClientTier(c);
-        const tierLabel =
-          tier === "vip"
-            ? vi.clients.tabs.vip
-            : tier === "returning"
-            ? vi.clients.tabs.returning
-            : vi.clients.tabs.newClient;
-        return [
-          c.name,
-          c.phone ?? "",
-          c.source ?? "",
-          c.link ?? "",
-          c.sessionsCount,
-          c.totalSpent,
-          tierLabel,
-        ];
-      }),
+      [...vi.clients.list.csvHeaders.slice(0, 6)],
+      ...filteredClients.map((c) => [
+        c.name,
+        c.phone ?? "",
+        c.source ?? "",
+        c.link ?? "",
+        c.sessionsCount,
+        c.totalSpent,
+      ]),
     ];
 
     downloadCsv(`data-khach-hang-${getDateKeyHCM()}.csv`, rows);
     toast.success(vi.clients.list.exportSuccessToast(filteredClients.length));
   };
-
-  const tierTabs: { key: ClientTierKey; label: string; count: number }[] = [
-    { key: "all", label: vi.clients.tabs.all, count: kpiStats.total },
-    { key: "vip", label: vi.clients.tabs.vip, count: kpiStats.vipCount },
-    { key: "returning", label: vi.clients.tabs.returning, count: kpiStats.loyalOnlyCount },
-    { key: "new", label: vi.clients.tabs.newClient, count: kpiStats.newTierCount },
-  ];
 
   return (
     <div className="space-y-6">
@@ -442,37 +402,15 @@ export function ClientsClient({
         </Card>
       )}
 
-      {/* Hàng Pill lọc phân loại & Thanh tìm kiếm */}
+      {/* Pill Tất cả & Thanh tìm kiếm */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-border bg-white p-1.5 shadow-2xs">
-          {tierTabs.map((tab) => {
-            const active = activeTier === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActiveTier(tab.key)}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer",
-                  active
-                    ? "bg-[#0297DE] text-white shadow-2xs"
-                    : "text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
-                )}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={cn(
-                    "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums",
-                    active
-                      ? "bg-white text-[#0297DE]"
-                      : "bg-muted text-muted-foreground"
-                  )}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
+        <div className="inline-flex w-fit items-center rounded-full border border-border bg-white p-1.5 shadow-2xs">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#0297DE] px-4 py-1.5 text-xs font-semibold text-white shadow-2xs">
+            <span>{vi.clients.tabs.all}</span>
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-white px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#0297DE]">
+              {kpiStats.total}
+            </span>
+          </span>
         </div>
 
         <div className="relative w-full sm:w-72">
@@ -499,7 +437,6 @@ export function ClientsClient({
                 <th className="px-4 py-3.5">{vi.clients.table.colSessions}</th>
                 <th className="px-4 py-3.5">{vi.clients.table.colSpent}</th>
                 <th className="px-4 py-3.5">{vi.clients.table.colLastVisit}</th>
-                <th className="px-4 py-3.5">{vi.clients.table.colTier}</th>
                 <th className="px-4 py-3.5 text-right">{vi.clients.table.colActions}</th>
               </tr>
             </thead>
@@ -508,12 +445,10 @@ export function ClientsClient({
               {filteredClients.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={8}
                     className="px-4 py-14 text-center text-sm text-muted-foreground"
                   >
-                    {initialClients.length === 0
-                      ? vi.clients.empty
-                      : vi.clients.table.emptyFiltered}
+                    {vi.clients.empty}
                   </td>
                 </tr>
               ) : (
@@ -521,7 +456,6 @@ export function ClientsClient({
                   const isAnonymized = client.name.startsWith(
                     vi.clients.anonymizedPrefix.trim()
                   );
-                  const tier = getClientTier(client);
 
                   return (
                     <tr
@@ -577,28 +511,6 @@ export function ClientsClient({
                         {client.lastSessionDate
                           ? formatDateVN(client.lastSessionDate)
                           : vi.clients.table.noSessionYet}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        {tier === "vip" ? (
-                          <Badge className="bg-[#0297DE] text-white">
-                            {vi.clients.tabs.vip}
-                          </Badge>
-                        ) : tier === "returning" ? (
-                          <Badge
-                            variant="outline"
-                            className="border-[#0297DE]/40 bg-accent text-[#0297DE]"
-                          >
-                            {vi.clients.tabs.returning}
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="border-border bg-white text-muted-foreground"
-                          >
-                            {vi.clients.tabs.newClient}
-                          </Badge>
-                        )}
                       </td>
 
                       <td className="px-4 py-3.5 text-right">

@@ -1,4 +1,5 @@
 "use client";
+
 import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,8 +22,10 @@ const END_HOUR = 22;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
 const TOTAL_SLOTS = TOTAL_HOURS * 2; // 30 phút mỗi slot
 const SLOT_HEIGHT_PX = 32; // 64px / giờ
-const TOP_PAD_PX = 12;
+const TOP_PAD_PX = 20; // Khoảng đệm trên để nhãn 06:00 không bị mép khung cuộn che
+const BOTTOM_PAD_PX = 16;
 const GRID_HEIGHT_PX = TOTAL_SLOTS * SLOT_HEIGHT_PX;
+const CONTAINER_HEIGHT_PX = TOP_PAD_PX + GRID_HEIGHT_PX + BOTTOM_PAD_PX;
 
 const HOURS = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => START_HOUR + i);
 
@@ -184,7 +187,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
   const getSlotFromPointerEvent = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const relY = Math.max(0, Math.min(TOTAL_SLOTS * SLOT_HEIGHT_PX - 1, e.clientY - rect.top - TOP_PAD_PX));
+    const relY = Math.max(0, Math.min(GRID_HEIGHT_PX - 1, e.clientY - rect.top - TOP_PAD_PX));
     return Math.min(TOTAL_SLOTS - 1, Math.floor(relY / SLOT_HEIGHT_PX));
   };
 
@@ -234,6 +237,52 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
     });
     router.push(`/bookings/new?${params.toString()}`);
   };
+
+  const renderHourAxis = () => (
+    <div
+      style={{ height: `${CONTAINER_HEIGHT_PX}px` }}
+      className="relative select-none border-r border-slate-300 bg-white"
+    >
+      {HOURS.map((hour, idx) => (
+        <div
+          key={hour}
+          style={{ top: `${TOP_PAD_PX + idx * SLOT_HEIGHT_PX * 2}px` }}
+          className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-1.5 pr-2 font-mono text-xs font-semibold text-slate-600 tabular-nums"
+        >
+          <span>{String(hour).padStart(2, "0")}:00</span>
+          <span className="h-[1.5px] w-1.5 bg-slate-400" />
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderGridSlots = () => (
+    <>
+      {/* Đường ngang đậm tại mốc 06:00 */}
+      <div
+        style={{ top: `${TOP_PAD_PX}px` }}
+        className="pointer-events-none absolute inset-x-0 h-[1.5px] bg-slate-300"
+      />
+      {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => {
+        const isFullHourEnd = slotIdx % 2 === 1;
+        return (
+          <div
+            key={slotIdx}
+            style={{
+              top: `${TOP_PAD_PX + slotIdx * SLOT_HEIGHT_PX}px`,
+              height: `${SLOT_HEIGHT_PX}px`,
+            }}
+            className={cn(
+              "absolute inset-x-0 transition-colors hover:bg-accent/40",
+              isFullHourEnd
+                ? "border-b-[1.5px] border-slate-300"
+                : "border-b border-slate-200/60"
+            )}
+          />
+        );
+      })}
+    </>
+  );
 
   const renderDragOverlay = (dateKey: string) => {
     if (!dragSelection || dragSelection.dateKey !== dateKey) return null;
@@ -437,7 +486,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
       {mode === "day" && (
         <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
           {/* Header Ngày */}
-          <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-4 py-4 sm:px-6">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-300 bg-white px-4 py-4 sm:px-6">
             <div className="flex items-center gap-3.5">
               <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-accent text-[#0297DE]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">
@@ -472,38 +521,19 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           </div>
 
           {/* Trục giờ 06:00 - 22:00 */}
-          <div className="max-h-[68vh] overflow-y-auto pt-0.5">
-            <div className="grid grid-cols-[64px_1fr] sm:grid-cols-[76px_1fr]">
-              {/* Cột mốc giờ */}
-              <div
-                style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
-                className="relative select-none border-r border-border bg-white"
-              >
-                {HOURS.slice(0, -1).map((hour, idx) => (
-                  <div
-                    key={hour}
-                    style={{ top: `${TOP_PAD_PX + idx * SLOT_HEIGHT_PX * 2}px` }}
-                    className={cn(
-                      "absolute inset-x-0 pr-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums",
-                      idx === 0 ? "translate-y-0 leading-none" : "-translate-y-2"
-                    )}
-                  >
-                    {String(hour).padStart(2, "0")}:00
-                  </div>
-                ))}
-              </div>
+          <div className="max-h-[68vh] overflow-y-auto">
+            <div className="grid grid-cols-[68px_1fr] sm:grid-cols-[78px_1fr]">
+              {renderHourAxis()}
 
               {/* Vùng kéo dọc chọn giờ */}
               <div
                 onPointerDown={(e) => handleColumnPointerDown(e, anchorDate)}
                 onPointerMove={handleColumnPointerMove}
                 onPointerUp={handleColumnPointerUp}
-                style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
+                style={{ height: `${CONTAINER_HEIGHT_PX}px` }}
                 className="relative select-none bg-white cursor-crosshair"
               >
-                {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
-                  <div key={slotIdx} style={{ top: `${TOP_PAD_PX + slotIdx * SLOT_HEIGHT_PX}px`, height: `${SLOT_HEIGHT_PX}px` }} className={cn("absolute inset-x-0 border-b transition-colors hover:bg-accent/35", slotIdx % 2 === 1 ? "border-border" : "border-border/40")} />
-                ))}
+                {renderGridSlots()}
 
                 {activeDaySessions.length === 0 && !dragSelection && (
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs text-muted-foreground sm:text-sm">
@@ -525,8 +555,8 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           <div className="overflow-x-auto">
             <div className="min-w-[820px]">
               {/* Hàng tiêu đề 7 ngày trong tuần */}
-              <div className="grid grid-cols-[68px_repeat(7,minmax(0,1fr))] border-b border-border bg-white">
-                <div className="border-r border-border" />
+              <div className="grid grid-cols-[74px_repeat(7,minmax(0,1fr))] border-b border-slate-300 bg-white">
+                <div className="border-r border-slate-300" />
                 {weekDays.map((day, idx) => (
                   <button
                     key={day.dateKey}
@@ -556,23 +586,9 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
               </div>
 
               {/* Lưới giờ 7 cột */}
-              <div className="max-h-[68vh] overflow-y-auto pt-0.5">
-                <div className="grid grid-cols-[68px_repeat(7,minmax(0,1fr))]">
-                  {/* Cột mốc giờ */}
-                  <div
-                    style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
-                    className="relative select-none border-r border-border bg-white"
-                  >
-                    {HOURS.slice(0, -1).map((hour, idx) => (
-                      <div
-                        key={hour}
-                        style={{ top: `${idx * SLOT_HEIGHT_PX * 2}px` }}
-                        className="absolute inset-x-0 -translate-y-2 pr-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums"
-                      >
-                        {String(hour).padStart(2, "0")}:00
-                      </div>
-                    ))}
-                  </div>
+              <div className="max-h-[68vh] overflow-y-auto">
+                <div className="grid grid-cols-[74px_repeat(7,minmax(0,1fr))]">
+                  {renderHourAxis()}
 
                   {/* 7 cột ngày */}
                   {weekDays.map((day) => {
@@ -583,16 +599,13 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                         onPointerDown={(e) => handleColumnPointerDown(e, day.dateKey)}
                         onPointerMove={handleColumnPointerMove}
                         onPointerUp={handleColumnPointerUp}
-                        style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
+                        style={{ height: `${CONTAINER_HEIGHT_PX}px` }}
                         className={cn(
                           "relative select-none border-r border-border last:border-r-0 cursor-crosshair",
                           day.isToday ? "bg-accent/35" : "bg-white"
                         )}
                       >
-                        {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
-                          <div key={slotIdx} style={{ top: `${TOP_PAD_PX + slotIdx * SLOT_HEIGHT_PX}px`, height: `${SLOT_HEIGHT_PX}px` }} className={cn("absolute inset-x-0 border-b transition-colors hover:bg-accent/35", slotIdx % 2 === 1 ? "border-border" : "border-border/40")} />
-                        ))}
-
+                        {renderGridSlots()}
                         {renderDragOverlay(day.dateKey)}
                         {renderDayColumnSessions(daySessions, true)}
                       </div>
