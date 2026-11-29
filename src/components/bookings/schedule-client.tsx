@@ -21,6 +21,7 @@ const END_HOUR = 22;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
 const TOTAL_SLOTS = TOTAL_HOURS * 2; // 30 phút mỗi slot
 const SLOT_HEIGHT_PX = 32; // 64px / giờ
+const TOP_PAD_PX = 12;
 const GRID_HEIGHT_PX = TOTAL_SLOTS * SLOT_HEIGHT_PX;
 
 const HOURS = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => START_HOUR + i);
@@ -183,7 +184,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
   const getSlotFromPointerEvent = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
+    const relY = Math.max(0, Math.min(TOTAL_SLOTS * SLOT_HEIGHT_PX - 1, e.clientY - rect.top - TOP_PAD_PX));
     return Math.min(TOTAL_SLOTS - 1, Math.floor(relY / SLOT_HEIGHT_PX));
   };
 
@@ -244,7 +245,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
         ? Math.min(END_HOUR * 60, startMins + 60)
         : START_HOUR * 60 + (maxSlot + 1) * 30;
 
-    const topPx = minSlot * SLOT_HEIGHT_PX;
+    const topPx = TOP_PAD_PX + minSlot * SLOT_HEIGHT_PX;
     const heightPx = Math.max(
       SLOT_HEIGHT_PX,
       ((endMins - startMins) / 30) * SLOT_HEIGHT_PX
@@ -272,7 +273,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
       const clampedStart = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - 30, startMins));
       const clampedEnd = Math.max(clampedStart + 30, Math.min(END_HOUR * 60, endMins));
 
-      const topPx = ((clampedStart - START_HOUR * 60) / 30) * SLOT_HEIGHT_PX + 2;
+      const topPx = TOP_PAD_PX + ((clampedStart - START_HOUR * 60) / 30) * SLOT_HEIGHT_PX + 2;
       const heightPx = Math.max(30, ((clampedEnd - clampedStart) / 30) * SLOT_HEIGHT_PX - 4);
       const hasConflict = conflictSessionIds.has(s.id);
 
@@ -471,18 +472,21 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           </div>
 
           {/* Trục giờ 06:00 - 22:00 */}
-          <div className="max-h-[68vh] overflow-y-auto">
+          <div className="max-h-[68vh] overflow-y-auto pt-0.5">
             <div className="grid grid-cols-[64px_1fr] sm:grid-cols-[76px_1fr]">
               {/* Cột mốc giờ */}
               <div
-                style={{ height: `${GRID_HEIGHT_PX}px` }}
+                style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
                 className="relative select-none border-r border-border bg-white"
               >
                 {HOURS.slice(0, -1).map((hour, idx) => (
                   <div
                     key={hour}
-                    style={{ top: `${idx * SLOT_HEIGHT_PX * 2}px` }}
-                    className="absolute inset-x-0 -translate-y-2 pr-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums"
+                    style={{ top: `${TOP_PAD_PX + idx * SLOT_HEIGHT_PX * 2}px` }}
+                    className={cn(
+                      "absolute inset-x-0 pr-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums",
+                      idx === 0 ? "translate-y-0 leading-none" : "-translate-y-2"
+                    )}
                   >
                     {String(hour).padStart(2, "0")}:00
                   </div>
@@ -494,18 +498,11 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                 onPointerDown={(e) => handleColumnPointerDown(e, anchorDate)}
                 onPointerMove={handleColumnPointerMove}
                 onPointerUp={handleColumnPointerUp}
-                style={{ height: `${GRID_HEIGHT_PX}px` }}
+                style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
                 className="relative select-none bg-white cursor-crosshair"
               >
                 {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
-                  <div
-                    key={slotIdx}
-                    style={{ height: `${SLOT_HEIGHT_PX}px` }}
-                    className={cn(
-                      "border-b transition-colors hover:bg-accent/35",
-                      slotIdx % 2 === 1 ? "border-border" : "border-border/40"
-                    )}
-                  />
+                  <div key={slotIdx} style={{ top: `${TOP_PAD_PX + slotIdx * SLOT_HEIGHT_PX}px`, height: `${SLOT_HEIGHT_PX}px` }} className={cn("absolute inset-x-0 border-b transition-colors hover:bg-accent/35", slotIdx % 2 === 1 ? "border-border" : "border-border/40")} />
                 ))}
 
                 {activeDaySessions.length === 0 && !dragSelection && (
@@ -559,11 +556,11 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
               </div>
 
               {/* Lưới giờ 7 cột */}
-              <div className="max-h-[68vh] overflow-y-auto">
+              <div className="max-h-[68vh] overflow-y-auto pt-0.5">
                 <div className="grid grid-cols-[68px_repeat(7,minmax(0,1fr))]">
                   {/* Cột mốc giờ */}
                   <div
-                    style={{ height: `${GRID_HEIGHT_PX}px` }}
+                    style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
                     className="relative select-none border-r border-border bg-white"
                   >
                     {HOURS.slice(0, -1).map((hour, idx) => (
@@ -586,21 +583,14 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                         onPointerDown={(e) => handleColumnPointerDown(e, day.dateKey)}
                         onPointerMove={handleColumnPointerMove}
                         onPointerUp={handleColumnPointerUp}
-                        style={{ height: `${GRID_HEIGHT_PX}px` }}
+                        style={{ height: `${GRID_HEIGHT_PX + TOP_PAD_PX}px` }}
                         className={cn(
                           "relative select-none border-r border-border last:border-r-0 cursor-crosshair",
                           day.isToday ? "bg-accent/35" : "bg-white"
                         )}
                       >
                         {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
-                          <div
-                            key={slotIdx}
-                            style={{ height: `${SLOT_HEIGHT_PX}px` }}
-                            className={cn(
-                              "border-b transition-colors hover:bg-accent/40",
-                              slotIdx % 2 === 1 ? "border-border" : "border-border/40"
-                            )}
-                          />
+                          <div key={slotIdx} style={{ top: `${TOP_PAD_PX + slotIdx * SLOT_HEIGHT_PX}px`, height: `${SLOT_HEIGHT_PX}px` }} className={cn("absolute inset-x-0 border-b transition-colors hover:bg-accent/35", slotIdx % 2 === 1 ? "border-border" : "border-border/40")} />
                         ))}
 
                         {renderDragOverlay(day.dateKey)}

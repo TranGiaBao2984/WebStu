@@ -8,23 +8,22 @@ export default async function BookingsPage({
 }: {
   searchParams: Promise<{ status?: string; q?: string }>;
 }) {
-  const { status, q } = await searchParams;
-  const activeStatus = status ?? "all";
-
-  const [bookings, documents] = await Promise.all([
-    listBookings({ status: activeStatus, search: q }),
+  const [{ status, q }, bookings, documents] = await Promise.all([
+    searchParams,
+    listBookings(),
     listBookingDocuments(),
   ]);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{vi.bookings.managementTitle}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{vi.bookings.title}</h1>
         <p className="text-sm text-muted-foreground">{vi.bookings.subtitle}</p>
       </div>
+
       <BookingsListClient
         initialBookings={bookings}
-        activeStatus={activeStatus}
+        activeStatus={status ?? "all"}
         initialSearch={q ?? ""}
         documents={documents}
       />
