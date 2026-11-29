@@ -10,6 +10,7 @@ import {
 import { Dialog } from "./dialog";
 import { Button } from "./button";
 import { Input } from "./input";
+import { vi } from "@/i18n/vi";
 
 export interface ConfirmOptions {
   title: string;
@@ -127,17 +128,17 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               />
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={handleClose}>
-                  {state.options.cancelText ?? "Hủy"}
+                  {state.options.cancelText ?? vi.common.cancel}
                 </Button>
                 <Button type="submit">
-                  {state.options.confirmText ?? "Xác nhận"}
+                  {state.options.confirmText ?? vi.ui.confirm}
                 </Button>
               </div>
             </form>
           ) : (
             <div className="flex justify-end gap-2 pt-1">
               <Button type="button" variant="outline" onClick={handleClose}>
-                {state.options.cancelText ?? "Hủy"}
+                {state.options.cancelText ?? vi.common.cancel}
               </Button>
               <Button
                 type="button"
@@ -148,7 +149,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 }
                 onClick={handleConfirm}
               >
-                {state.options.confirmText ?? "Xác nhận"}
+                {state.options.confirmText ?? vi.ui.confirm}
               </Button>
             </div>
           )}

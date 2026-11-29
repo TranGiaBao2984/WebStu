@@ -5,6 +5,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { defineAction, requireUser, UnauthorizedActionError } from "@/lib/auth";
 import { mapDbError } from "@/lib/db-errors";
 import { uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 import type { MainGroup } from "./types";
 import {
   deletePortfolioAlbumSchema,
@@ -84,27 +85,27 @@ export async function uploadPortfolioImageAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return fail("VALIDATION_ERROR", "Không tìm thấy tệp ảnh hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.portfolio.validation.invalidFile);
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
-    return fail("VALIDATION_ERROR", "Dung lượng ảnh vượt quá giới hạn 5MB.");
+    return fail("VALIDATION_ERROR", vi.portfolio.validation.fileTooLarge);
   }
 
   if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    return fail("VALIDATION_ERROR", "Chỉ chấp nhận định dạng ảnh JPG, PNG, WEBP hoặc AVIF.");
+    return fail("VALIDATION_ERROR", vi.portfolio.validation.invalidMime);
   }
 
   const arrayBuffer = await file.arrayBuffer();
   const headerBytes = new Uint8Array(arrayBuffer.slice(0, 16));
   if (!hasValidImageSignature(headerBytes, file.type)) {
-    return fail("VALIDATION_ERROR", "Nội dung tệp không khớp với định dạng ảnh hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.portfolio.validation.invalidSignature);
   }
 
   const extMap: Record<string, string> = {
@@ -132,7 +133,7 @@ export async function uploadPortfolioImageAction(
 
   if (uploadError) {
     console.error("[STORAGE_UPLOAD_ERROR]", uploadError);
-    return fail("DB_ERROR", "Tải ảnh lên kho lưu trữ thất bại. Vui lòng thử lại.");
+    return fail("DB_ERROR", vi.portfolio.validation.uploadFailed);
   }
 
   const { data: publicData } = ctx.supabase.storage
@@ -258,13 +259,13 @@ export async function deletePortfolioPhotoAction(id: string): Promise<ActionResu
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã ảnh không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.portfolio.validation.invalidPhotoId);
   }
 
   const { data: existing } = await ctx.supabase
@@ -306,7 +307,7 @@ export async function renamePortfolioAlbumAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
@@ -318,7 +319,7 @@ export async function renamePortfolioAlbumAction(
   if (!parsed.success) {
     return fail(
       "VALIDATION_ERROR",
-      parsed.error.issues[0]?.message ?? "Tên album không hợp lệ."
+      parsed.error.issues[0]?.message ?? vi.portfolio.validation.invalidAlbumName
     );
   }
 
@@ -357,7 +358,7 @@ export async function deletePortfolioAlbumAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
@@ -368,7 +369,7 @@ export async function deletePortfolioAlbumAction(
   if (!parsed.success) {
     return fail(
       "VALIDATION_ERROR",
-      parsed.error.issues[0]?.message ?? "Tên album không hợp lệ."
+      parsed.error.issues[0]?.message ?? vi.portfolio.validation.invalidAlbumName
     );
   }
 

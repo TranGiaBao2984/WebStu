@@ -6,6 +6,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { defineAction, requireUser, UnauthorizedActionError } from "@/lib/auth";
 import { mapDbError } from "@/lib/db-errors";
 import { uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 import type { ServicePackageRow } from "./queries";
 import {
   studioSettingsSchema,
@@ -70,20 +71,20 @@ export async function updateServicePackageAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã gói dịch vụ không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.settings.validation.invalidPackageId);
   }
 
   const parsed = servicePackageSchema.safeParse(input);
   if (!parsed.success) {
     return fail(
       "VALIDATION_ERROR",
-      parsed.error.issues[0]?.message ?? "Dữ liệu gói dịch vụ không hợp lệ."
+      parsed.error.issues[0]?.message ?? vi.settings.validation.invalidPackageData
     );
   }
 
@@ -119,14 +120,14 @@ export async function toggleServicePackageActiveAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   const parsedActive = z.boolean().safeParse(isActive);
   if (!parsedId.success || !parsedActive.success) {
-    return fail("VALIDATION_ERROR", "Dữ liệu gói dịch vụ không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.settings.validation.invalidPackageData);
   }
 
   const { error } = await ctx.supabase
@@ -152,13 +153,13 @@ export async function deleteServicePackageAction(id: string): Promise<ActionResu
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã gói dịch vụ không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.settings.validation.invalidPackageId);
   }
 
   const { error } = await ctx.supabase
@@ -170,7 +171,7 @@ export async function deleteServicePackageAction(id: string): Promise<ActionResu
     return fail(
       error.code === "23503" ? "CONFLICT" : "DB_ERROR",
       mapDbError(error, {
-        foreignKeyViolation: "Gói dịch vụ này đang được sử dụng trong lịch hẹn nên không thể xóa.",
+        foreignKeyViolation: vi.settings.validation.packageInUse,
       })
     );
   }
@@ -191,7 +192,7 @@ export async function exportFullStudioBackupAction(): Promise<
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 

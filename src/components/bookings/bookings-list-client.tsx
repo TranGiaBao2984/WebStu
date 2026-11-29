@@ -65,9 +65,9 @@ export function BookingsListClient({
     e.stopPropagation();
 
     const confirmed = await confirm({
-      title: "Xóa lịch hẹn",
-      description: `Bạn có chắc muốn xóa lịch hẹn "${b.shortCode} - ${b.title}" không? Dữ liệu ca chụp và thanh toán của lịch này cũng sẽ bị xóa.`,
-      confirmText: "Xóa lịch hẹn",
+      title: vi.bookings.list.deleteConfirmTitle,
+      description: vi.bookings.list.deleteConfirmDesc(b.shortCode, b.title),
+      confirmText: vi.bookings.list.deleteConfirmBtn,
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -93,7 +93,7 @@ export function BookingsListClient({
       if (!res.ok) {
         toast.error(res.message);
       } else {
-        toast.success(`Đã đồng bộ số liệu mới nhất cho phiếu ${activePreviewDoc.code}.`);
+        toast.success(vi.documents.syncedToast(activePreviewDoc.code));
         router.refresh();
       }
     });
@@ -119,7 +119,7 @@ export function BookingsListClient({
             />
           </div>
           <Button type="submit" variant="secondary">
-            Tìm
+            {vi.bookings.list.searchBtn}
           </Button>
         </form>
 
@@ -194,12 +194,12 @@ export function BookingsListClient({
                     <div className="flex items-center justify-between gap-3 border-t pt-2.5 sm:border-t-0 sm:pt-0 sm:text-right">
                       <div>
                         <p className="text-xs text-muted-foreground">
-                          Đã trả {formatVND(b.paid)} ({b.paidPercent}%)
+                          {vi.bookings.list.paidAmount(formatVND(b.paid), b.paidPercent)}
                         </p>
                         <p className="text-sm font-bold">{formatVND(b.total_price)}</p>
                       </div>
                       <div className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium">
-                        Còn: {formatVND(b.remaining)}
+                        {vi.bookings.list.remainingAmount(formatVND(b.remaining))}
                       </div>
                       {doc && (
                         <Button
@@ -211,8 +211,8 @@ export function BookingsListClient({
                             e.stopPropagation();
                             setPreviewDocId(doc.id);
                           }}
-                          aria-label="Xem phiếu xác nhận"
-                          title={`Xem phiếu xác nhận (${doc.code})`}
+                          aria-label={vi.bookings.list.viewDocAria}
+                          title={vi.bookings.list.viewDocTitle(doc.code)}
                         >
                           <FileText className="h-4 w-4 text-primary" />
                         </Button>
@@ -223,8 +223,8 @@ export function BookingsListClient({
                         variant="ghost"
                         disabled={isPending}
                         onClick={(e) => handleDeleteBooking(e, b)}
-                        aria-label="Xóa lịch hẹn"
-                        title="Xóa lịch hẹn"
+                        aria-label={vi.bookings.list.deleteAria}
+                        title={vi.bookings.list.deleteAria}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>

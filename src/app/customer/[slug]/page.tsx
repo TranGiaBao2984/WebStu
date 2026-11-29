@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { listPublicPortfolioPhotos } from "@/features/portfolio/queries";
 import { AlbumDetailClient } from "@/components/customer/album-detail-client";
 import type { PortfolioPhoto } from "@/features/portfolio/types";
+import { vi } from "@/i18n/vi";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -67,8 +68,8 @@ export async function generateMetadata({
   const { slug } = await params;
   const { resolvedAlbumName, displayGroup, albumPhotos } = await resolveAlbumData(slug);
   const coverUrl = albumPhotos[0]?.image_url;
-  const title = `${resolvedAlbumName} (${displayGroup}) | Ni Studio`;
-  const description = `Xem bộ ảnh ${resolvedAlbumName} thuộc danh mục ${displayGroup} thực hiện bởi Ni Studio.`;
+  const title = vi.customerPage.albumMetaTitle(resolvedAlbumName, displayGroup);
+  const description = vi.customerPage.albumMetaDesc(resolvedAlbumName, displayGroup);
 
   return {
     title,

@@ -123,7 +123,7 @@ export function SettingsClient({
       anchor.click();
       document.body.removeChild(anchor);
       URL.revokeObjectURL(url);
-      toast.success(`Đã tải bản sao lưu ${res.data.filename}.`);
+      toast.success(vi.settings.backupSuccess(res.data.filename));
     } finally {
       setIsBackingUp(false);
     }
@@ -274,10 +274,10 @@ export function SettingsClient({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <DatabaseBackup className="h-5 w-5 text-primary" />
-            <span>Sao lưu dữ liệu Studio</span>
+            <span>{vi.settings.backupTitle}</span>
           </CardTitle>
           <CardDescription>
-            Tải toàn bộ dữ liệu khách hàng, lịch hẹn, thu chi, album và portfolio về máy tính dưới dạng tệp JSON dự phòng.
+            {vi.settings.backupDesc}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -288,7 +288,7 @@ export function SettingsClient({
             onClick={handleDownloadBackup}
           >
             <DatabaseBackup className="mr-1.5 h-4 w-4" />
-            {isBackingUp ? "Đang tạo bản sao lưu..." : "Tải bản sao lưu (.JSON)"}
+            {isBackingUp ? vi.settings.backingUp : vi.settings.backupBtn}
           </Button>
         </CardContent>
       </Card>

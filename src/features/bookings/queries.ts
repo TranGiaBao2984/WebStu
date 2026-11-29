@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { vi } from "@/i18n/vi";
 import { calcPaidPercent } from "@/lib/money";
 import { parseTstzRange } from "@/lib/date";
 import type { Database } from "@/types/database";
@@ -73,7 +74,7 @@ export async function listBookings(filters?: {
     return {
       ...row,
       shortCode: `#${row.code.slice(-6)}`,
-      clientName: client?.name ?? "Khách lẻ",
+      clientName: client?.name ?? vi.clients.walkInClient,
       clientPhone: client?.phone ?? null,
       paid: fin.paid,
       remaining: fin.remaining,
@@ -221,7 +222,7 @@ export async function listAllScheduleSessions(): Promise<ScheduleSessionItem[]> 
       shortCode: `#${b.code.slice(-6)}`,
       bookingTitle: b.title,
       bookingStatus: b.status,
-      clientName: c?.name ?? "Khách lẻ",
+      clientName: c?.name ?? vi.clients.walkInClient,
       clientPhone: c?.phone ?? null,
       startIso: parsed.start.toISOString(),
       endIso: parsed.end.toISOString(),

@@ -167,7 +167,7 @@ export const createBookingAction = defineAction<CreateBookingInput, { bookingId:
         booking_id: booking.id,
         kind: "deposit",
         amount: d.deposit_amount,
-        method: d.deposit_method || "Chuyển khoản",
+        method: d.deposit_method || vi.bookings.validation.defaultDepositMethod,
       });
 
       if (payErr) {
@@ -193,13 +193,13 @@ export async function deleteBookingAction(bookingId: string): Promise<ActionResu
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(bookingId);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.bookings.validation.invalidId);
   }
 
   const validBookingId = parsedId.data;
@@ -236,18 +236,18 @@ export async function updateBookingStatusAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(bookingId);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.bookings.validation.invalidId);
   }
 
   const parsedStatus = bookingStatusSchema.safeParse(status);
   if (!parsedStatus.success) {
-    return fail("VALIDATION_ERROR", "Trạng thái không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.bookings.validation.invalidStatusShort);
   }
 
   const { error } = await ctx.supabase
@@ -278,13 +278,13 @@ export async function updateBookingInfoAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(bookingId);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.bookings.validation.invalidId);
   }
 
   const parsed = updateBookingInfoSchema.safeParse(input);
@@ -324,13 +324,13 @@ export async function addBookingItemAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(bookingId);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.bookings.validation.invalidId);
   }
 
   const parsed = bookingItemSchema.safeParse(input);
@@ -379,7 +379,7 @@ export async function deleteBookingItemAction(
   const parsedBookingId = uuidSchema.safeParse(bookingId);
   const parsedItemId = uuidSchema.safeParse(itemId);
   if (!parsedBookingId.success || !parsedItemId.success) {
-    return fail("VALIDATION_ERROR", "Mã định danh không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.errors.validation.invalidUuid);
   }
 
   const { error } = await ctx.supabase
@@ -411,13 +411,13 @@ export async function addBookingSessionAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(bookingId);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.bookings.validation.invalidId);
   }
 
   const parsed = bookingSessionSchema.safeParse(input);
@@ -473,7 +473,7 @@ export async function deleteBookingSessionAction(
   const parsedBookingId = uuidSchema.safeParse(bookingId);
   const parsedSessionId = uuidSchema.safeParse(sessionId);
   if (!parsedBookingId.success || !parsedSessionId.success) {
-    return fail("VALIDATION_ERROR", "Mã định danh không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.errors.validation.invalidUuid);
   }
 
   const { error } = await ctx.supabase
@@ -504,13 +504,13 @@ export async function addPaymentAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(bookingId);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã lịch hẹn không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.bookings.validation.invalidId);
   }
 
   const parsed = paymentSchema.safeParse(input);
@@ -525,7 +525,7 @@ export async function addPaymentAction(
   if (parsed.data.paid_at) {
     const dt = new Date(parsed.data.paid_at);
     if (Number.isNaN(dt.getTime())) {
-      return fail("VALIDATION_ERROR", "Ngày giờ giao dịch không hợp lệ.");
+      return fail("VALIDATION_ERROR", vi.bookings.validation.invalidPaidAt);
     }
     paidAtIso = dt.toISOString();
   }
@@ -567,7 +567,7 @@ export async function deletePaymentAction(
   const parsedBookingId = uuidSchema.safeParse(bookingId);
   const parsedPaymentId = uuidSchema.safeParse(paymentId);
   if (!parsedBookingId.success || !parsedPaymentId.success) {
-    return fail("VALIDATION_ERROR", "Mã định danh không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.errors.validation.invalidUuid);
   }
 
   const { error } = await ctx.supabase

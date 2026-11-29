@@ -47,13 +47,13 @@ export async function updateClientAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã khách hàng không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.clients.validation.invalidId);
   }
 
   const parsed = clientSchema.safeParse(input);
@@ -94,20 +94,20 @@ export async function anonymizeClientAction(id: string): Promise<ActionResult<vo
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã khách hàng không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.clients.validation.invalidId);
   }
 
   const shortSuffix = parsedId.data.slice(0, 6).toUpperCase();
   const { error } = await ctx.supabase
     .from("clients")
     .update({
-      name: `Khách ẩn danh #${shortSuffix}`,
+      name: `${vi.clients.anonymizedPrefix}${shortSuffix}`,
       phone: null,
       link: null,
       source: null,
@@ -133,13 +133,13 @@ export async function deleteClientAction(id: string): Promise<ActionResult<void>
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã khách hàng không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.clients.validation.invalidId);
   }
 
   const { error } = await ctx.supabase

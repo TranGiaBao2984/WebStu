@@ -6,6 +6,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { defineAction, requireUser, UnauthorizedActionError } from "@/lib/auth";
 import { mapDbError } from "@/lib/db-errors";
 import { uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 import { createExpenseSchema, type CreateExpenseInput } from "./schema";
 
 export const createExpenseAction = defineAction<CreateExpenseInput, void>(
@@ -16,7 +17,7 @@ export const createExpenseAction = defineAction<CreateExpenseInput, void>(
       if (input.paid_at) {
         const dt = new Date(input.paid_at);
         if (Number.isNaN(dt.getTime())) {
-          return fail("VALIDATION_ERROR", "Ngày thanh toán không hợp lệ.");
+          return fail("VALIDATION_ERROR", vi.finance.validation.invalidPaidAt);
         }
         paidAtIso = dt.toISOString();
       } else {
@@ -55,14 +56,14 @@ export async function toggleExpensePaidAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   const parsedPaid = z.boolean().safeParse(nextPaid);
   if (!parsedId.success || !parsedPaid.success) {
-    return fail("VALIDATION_ERROR", "Dữ liệu cập nhật chi phí không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.finance.validation.invalidUpdateData);
   }
 
   const { error } = await ctx.supabase
@@ -91,13 +92,13 @@ export async function deleteExpenseAction(id: string): Promise<ActionResult<void
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã khoản chi không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.finance.validation.invalidExpenseId);
   }
 
   const { error } = await ctx.supabase

@@ -11,7 +11,7 @@ export default async function AlbumsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{vi.nav.albums}</h1>
         <p className="text-sm text-muted-foreground">
-          Quản lý link ảnh gốc Google Drive, chia sẻ link chọn ảnh cho khách và nhận danh sách mã ảnh retouch
+          {vi.albums.subtitle}
         </p>
       </div>
 

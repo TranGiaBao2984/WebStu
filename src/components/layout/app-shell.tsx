@@ -119,10 +119,10 @@ export function AppShell({
 
   const navLinkClass = (active: boolean) =>
     cn(
-      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]",
       active
-        ? "bg-accent text-accent-foreground font-semibold"
-        : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        ? "bg-[#0297DE] text-white font-semibold shadow-2xs"
+        : "font-medium text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
     );
 
   const renderNavSections = (onNavigate?: () => void) => (
@@ -142,9 +142,7 @@ export function AppShell({
             <Icon
               className={cn(
                 "h-4 w-4 shrink-0 transition-colors",
-                active
-                  ? "text-primary"
-                  : "text-muted-foreground group-hover:text-foreground"
+                active ? "text-white" : "text-[#0297DE]"
               )}
             />
             <span>{item.label}</span>
@@ -152,7 +150,7 @@ export function AppShell({
         );
       })}
 
-      <div className="my-2 border-t border-border/60" />
+      <div className="my-2 border-t border-border" />
 
       {NAV_GROUPS.map((group) => {
         const GroupIcon = group.icon;
@@ -166,27 +164,20 @@ export function AppShell({
               onClick={() => toggleGroup(group.key)}
               aria-expanded={isOpen}
               className={cn(
-                "group flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "group flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]",
                 groupHasActive && !isOpen
-                  ? "bg-accent/70 text-accent-foreground font-semibold"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "bg-accent text-[#0297DE] font-semibold"
+                  : "text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
               )}
             >
               <span className="flex items-center gap-3">
-                <GroupIcon
-                  className={cn(
-                    "h-4 w-4 shrink-0 transition-colors",
-                    groupHasActive
-                      ? "text-primary"
-                      : "text-muted-foreground group-hover:text-foreground"
-                  )}
-                />
+                <GroupIcon className="h-4 w-4 shrink-0 text-[#0297DE]" />
                 <span>{group.title}</span>
               </span>
               <ChevronDown
                 className={cn(
                   "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
-                  isOpen && "rotate-180 text-foreground"
+                  isOpen && "rotate-180 text-[#0297DE]"
                 )}
               />
             </button>
@@ -203,10 +194,10 @@ export function AppShell({
                       aria-current={active ? "page" : undefined}
                       onClick={onNavigate}
                       className={cn(
-                        "block rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "block rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]",
                         active
-                          ? "bg-accent text-accent-foreground font-semibold"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          ? "bg-[#0297DE] text-white font-semibold shadow-2xs"
+                          : "text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
                       )}
                     >
                       {sub.label}
@@ -219,7 +210,7 @@ export function AppShell({
         );
       })}
 
-      <div className="my-2 border-t border-border/60" />
+      <div className="my-2 border-t border-border" />
 
       {BOTTOM_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -236,9 +227,7 @@ export function AppShell({
             <Icon
               className={cn(
                 "h-4 w-4 shrink-0 transition-colors",
-                active
-                  ? "text-primary"
-                  : "text-muted-foreground group-hover:text-foreground"
+                active ? "text-white" : "text-[#0297DE]"
               )}
             />
             <span>{item.label}</span>
@@ -251,9 +240,9 @@ export function AppShell({
   return (
     <div className="flex min-h-screen bg-background text-foreground print:block print:bg-white">
       {/* Sidebar cố định trên Laptop / Desktop (>= 1024px) */}
-      <aside className="hidden w-64 shrink-0 border-r border-border bg-card lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col print:hidden">
-        <div className="flex h-16 items-center gap-3 border-b border-border/70 px-5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+      <aside className="hidden w-64 shrink-0 border-r border-border bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col print:hidden">
+        <div className="flex h-16 items-center gap-3 border-b border-border px-5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0297DE] text-white shadow-2xs">
             <Camera className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
@@ -276,9 +265,9 @@ export function AppShell({
             <Button
               type="submit"
               variant="ghost"
-              className="w-full justify-start gap-3 rounded-lg px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              className="w-full justify-start gap-3 rounded-lg px-3 text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
             >
-              <LogOut className="h-4 w-4 shrink-0" />
+              <LogOut className="h-4 w-4 shrink-0 text-[#0297DE]" />
               <span>{vi.common.logout}</span>
             </Button>
           </form>
@@ -287,17 +276,17 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header trên Điện thoại & iPad (< 1024px) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card/90 px-4 backdrop-blur-md lg:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-white/95 px-4 backdrop-blur-md lg:hidden print:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label={vi.appShell.openMenuAria}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-white text-foreground hover:bg-accent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]"
             >
-              <Menu className="h-4.5 w-4.5" />
+              <Menu className="h-4.5 w-4.5 text-[#0297DE]" />
             </button>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0297DE] text-white">
               <Camera className="h-4 w-4" />
             </div>
             <StudioNameText
@@ -311,7 +300,7 @@ export function AppShell({
               href="/bookings/new"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-8 rounded-lg px-3 text-xs font-medium shadow-2xs"
+                "h-8 rounded-lg bg-[#0297DE] px-3 text-xs font-medium text-white shadow-2xs hover:bg-[#0297DE]/90"
               )}
             >
               <Plus className="mr-1 h-3.5 w-3.5" />
@@ -322,7 +311,7 @@ export function AppShell({
                 type="submit"
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                className="h-8 w-8 text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
               >
                 <LogOut className="h-4 w-4" />
               </Button>
@@ -330,8 +319,8 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Thanh topbar tinh gọn trên Desktop (>= 1024px) */}
-        <header className="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-border bg-card/85 px-8 backdrop-blur-md lg:flex print:hidden">
+        {/* Thanh topbar trên Desktop (>= 1024px) */}
+        <header className="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-border bg-white/95 px-8 backdrop-blur-md lg:flex print:hidden">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">
               {vi.appShell.welcomeTitle}
@@ -346,7 +335,7 @@ export function AppShell({
               href="/bookings/new"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-9 rounded-lg px-3.5 font-medium shadow-2xs"
+                "h-9 rounded-lg bg-[#0297DE] px-3.5 font-medium text-white shadow-2xs hover:bg-[#0297DE]/90"
               )}
             >
               <Plus className="mr-1.5 h-4 w-4" />
@@ -355,9 +344,9 @@ export function AppShell({
 
             <Link
               href="/settings"
-              className="flex items-center gap-2.5 rounded-lg border border-border bg-background py-1.5 pl-2 pr-3 text-xs font-semibold text-foreground transition-colors hover:border-input hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-2.5 rounded-lg border border-border bg-white py-1.5 pl-2 pr-3 text-xs font-semibold text-foreground transition-colors hover:border-[#0297DE] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]"
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0297DE] text-white">
                 <Camera className="h-3.5 w-3.5" />
               </span>
               <StudioNameText
@@ -372,15 +361,15 @@ export function AppShell({
         {mobileMenuOpen && (
           <div
             onClick={() => setMobileMenuOpen(false)}
-            className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs lg:hidden print:hidden"
+            className="fixed inset-0 z-50 bg-[#0b2538]/40 backdrop-blur-xs lg:hidden print:hidden"
           >
             <aside
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-72 max-w-[82vw] flex-col border-r border-border bg-card shadow-xl"
+              className="flex h-full w-72 max-w-[82vw] flex-col border-r border-border bg-white shadow-xl"
             >
               <div className="flex h-14 items-center justify-between border-b border-border px-4">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0297DE] text-white">
                     <Camera className="h-4 w-4" />
                   </div>
                   <StudioNameText
@@ -392,7 +381,7 @@ export function AppShell({
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label={vi.appShell.closeMenuAria}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -407,9 +396,9 @@ export function AppShell({
                   <Button
                     type="submit"
                     variant="ghost"
-                    className="w-full justify-start gap-3 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    className="w-full justify-start gap-3 rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
                   >
-                    <LogOut className="h-4 w-4" />
+                    <LogOut className="h-4 w-4 text-[#0297DE]" />
                     <span>{vi.common.logout}</span>
                   </Button>
                 </form>
@@ -425,7 +414,7 @@ export function AppShell({
         </main>
 
         {/* Thanh điều hướng nhanh dưới đáy trên Điện thoại (< 768px) */}
-        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-card/95 backdrop-blur-md pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden print:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-white/95 backdrop-blur-md pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden print:hidden">
           {[
             { href: "/dashboard", label: vi.appShell.bottomNav.dashboard, icon: LayoutGrid },
             { href: "/bookings", label: vi.appShell.bottomNav.bookings, icon: CalendarCheck },
@@ -443,8 +432,8 @@ export function AppShell({
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 px-1 py-1 text-[10px]",
                   active
-                    ? "font-semibold text-primary"
-                    : "font-medium text-muted-foreground hover:text-foreground"
+                    ? "font-semibold text-[#0297DE]"
+                    : "font-medium text-muted-foreground hover:text-[#0297DE]"
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -456,7 +445,7 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center gap-1 px-1 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            className="flex flex-col items-center justify-center gap-1 px-1 py-1 text-[10px] font-medium text-muted-foreground hover:text-[#0297DE] cursor-pointer"
           >
             <Menu className="h-4 w-4 shrink-0" />
             <span>{vi.appShell.bottomNav.more}</span>

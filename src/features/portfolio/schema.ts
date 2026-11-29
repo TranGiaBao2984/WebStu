@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { httpsUrlSchema, optionalHttpsUrlSchema, uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 
 export const mainGroupSchema = z.enum(["Concept", "Ngoại cảnh"], {
-  message: "Nhóm danh mục không hợp lệ.",
+  message: vi.portfolio.validation.invalidGroup,
 });
 
 export const albumNameSchema = z
   .string()
   .trim()
-  .min(1, "Vui lòng nhập tên Album.")
-  .max(120, "Tên Album tối đa 120 ký tự.")
+  .min(1, vi.portfolio.validation.albumNameRequired)
+  .max(120, vi.portfolio.validation.albumNameMax)
   .transform((val) => val.normalize("NFC"));
 
 export const savePortfolioPhotoSchema = z.object({
@@ -29,8 +30,8 @@ export const savePortfolioAlbumLinkSchema = z.object({
 
 export const reorderPortfolioPhotosSchema = z
   .array(uuidSchema)
-  .min(1, "Danh sách sắp xếp trống.")
-  .max(500, "Danh sách sắp xếp tối đa 500 ảnh.");
+  .min(1, vi.portfolio.validation.reorderEmpty)
+  .max(500, vi.portfolio.validation.reorderMax);
 
 export const renamePortfolioAlbumSchema = z.object({
   groupName: mainGroupSchema,

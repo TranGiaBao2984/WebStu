@@ -7,6 +7,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { defineAction, requireUser, UnauthorizedActionError } from "@/lib/auth";
 import { mapDbError } from "@/lib/db-errors";
 import { uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 import type { AlbumStatusValue } from "./queries";
 import {
   albumStatusSchema,
@@ -66,18 +67,18 @@ export async function updateAlbumStatusAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã album không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.albums.validation.invalidId);
   }
 
   const parsedStatus = albumStatusSchema.safeParse(status);
   if (!parsedStatus.success) {
-    return fail("VALIDATION_ERROR", "Trạng thái album không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.albums.validation.invalidStatus);
   }
 
   const { error } = await ctx.supabase
@@ -102,13 +103,13 @@ export async function regenerateAlbumTokenAction(id: string): Promise<ActionResu
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã album không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.albums.validation.invalidId);
   }
 
   const { error } = await ctx.supabase
@@ -133,13 +134,13 @@ export async function deleteAlbumAction(id: string): Promise<ActionResult<void>>
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedId = uuidSchema.safeParse(id);
   if (!parsedId.success) {
-    return fail("VALIDATION_ERROR", "Mã album không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.albums.validation.invalidId);
   }
 
   const { error } = await ctx.supabase
@@ -162,7 +163,7 @@ export async function submitPublicSelectionAction(
   if (!parsed.success) {
     return fail(
       "VALIDATION_ERROR",
-      parsed.error.issues[0]?.message ?? "Dữ liệu gửi lên không hợp lệ."
+      parsed.error.issues[0]?.message ?? vi.albums.validation.submitInvalid
     );
   }
 
@@ -182,7 +183,7 @@ export async function submitPublicSelectionAction(
   if (!data) {
     return fail(
       "CONFLICT",
-      "Album này đã khóa chỉnh sửa hoặc đường dẫn không còn hiệu lực."
+      vi.albums.validation.lockedOrExpired
     );
   }
 

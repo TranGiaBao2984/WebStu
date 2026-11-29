@@ -74,7 +74,7 @@ export function NewBookingForm({
       location: "",
       crew_note: "",
       deposit_amount: 0,
-      deposit_method: "Chuyển khoản",
+      deposit_method: vi.bookings.validation.defaultDepositMethod,
     },
   });
 
@@ -110,7 +110,7 @@ export function NewBookingForm({
   const handleSavePackage = () => {
     const cleanName = pkgNameInput.trim();
     if (!cleanName) {
-      toast.error("Vui lòng nhập tên gói dịch vụ.");
+      toast.error(vi.bookings.newForm.packageNameRequiredToast);
       return;
     }
 
@@ -132,7 +132,7 @@ export function NewBookingForm({
           form.setValue("package_id", res.data.id);
           form.setValue("title", res.data.name);
         }
-        toast.success("Đã cập nhật và chọn gói dịch vụ.");
+        toast.success(vi.bookings.newForm.packageUpdatedSelectedToast);
         resetPkgEditor();
         router.refresh();
       } else {
@@ -149,7 +149,7 @@ export function NewBookingForm({
         setPackageList(nextList);
         form.setValue("package_id", res.data.id);
         form.setValue("title", res.data.name);
-        toast.success(`Đã thêm và chọn gói "${res.data.name}".`);
+        toast.success(vi.bookings.newForm.packageCreatedSelectedToast(res.data.name));
         resetPkgEditor();
         router.refresh();
       }
@@ -171,16 +171,20 @@ export function NewBookingForm({
       if (!nextActive && selectedPackageId === pkg.id) {
         form.setValue("package_id", "");
       }
-      toast.success(nextActive ? "Đã kích hoạt gói dịch vụ." : "Đã tạm ẩn gói dịch vụ.");
+      toast.success(
+        nextActive
+          ? vi.bookings.newForm.packageActivatedToast
+          : vi.bookings.newForm.packageDeactivatedToast
+      );
       router.refresh();
     });
   };
 
   const handleDeletePkg = async (pkg: ServicePackageRow) => {
     const confirmed = await confirm({
-      title: "Xóa gói dịch vụ",
-      description: `Bạn có chắc muốn xóa gói "${pkg.name}" khỏi danh sách không?`,
-      confirmText: "Xóa gói",
+      title: vi.bookings.newForm.deletePackageTitle,
+      description: vi.bookings.newForm.deletePackageDesc(pkg.name),
+      confirmText: vi.bookings.newForm.deletePackageBtn,
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -198,7 +202,7 @@ export function NewBookingForm({
       if (editingPkgId === pkg.id) {
         resetPkgEditor();
       }
-      toast.success("Đã xóa gói dịch vụ.");
+      toast.success(vi.settings.packageDeleted);
       router.refresh();
     });
   };
@@ -209,7 +213,7 @@ export function NewBookingForm({
       toast.error(res.message);
       return;
     }
-    toast.success("Đã tạo lịch hẹn mới.");
+    toast.success(vi.bookings.newForm.createdBookingToast);
     router.push(`/bookings/${res.data.bookingId}`);
   };
 
@@ -309,7 +313,7 @@ export function NewBookingForm({
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle className="text-base">Nội dung buổi chụp & Gói dịch vụ</CardTitle>
+            <CardTitle className="text-base">{vi.bookings.newForm.sectionTitle}</CardTitle>
             <Button
               type="button"
               size="sm"
@@ -320,16 +324,20 @@ export function NewBookingForm({
               }}
             >
               <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-              {showPackageManager ? "Đóng quản lý gói" : "Thêm / Sửa gói dịch vụ"}
+              {showPackageManager
+                ? vi.bookings.newForm.closePackageManager
+                : vi.bookings.newForm.openPackageManager}
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Khung CRUD Gói dịch vụ trực tiếp & Chọn luôn */}
             {showPackageManager && (
-              <div className="space-y-3 rounded-xl border border-[#3b8ce2]/30 bg-[#eff6fd] p-4">
+              <div className="space-y-3 rounded-xl border border-[#0297de]/30 bg-[#eff6fd] p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#3b8ce2]">
-                    {editingPkgId ? "Chỉnh sửa gói dịch vụ" : "Thêm gói dịch vụ mới & chọn luôn"}
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0297de]">
+                    {editingPkgId
+                      ? vi.bookings.newForm.editPackageHeading
+                      : vi.bookings.newForm.addPackageHeading}
                   </p>
                   {editingPkgId && (
                     <button
@@ -338,14 +346,14 @@ export function NewBookingForm({
                       className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
-                      Hủy sửa
+                      {vi.bookings.newForm.cancelEditBtn}
                     </button>
                   )}
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
                   <Input
-                    placeholder="Tên gói (VD: Chụp Kỷ Yếu Concept Studio)"
+                    placeholder={vi.bookings.newForm.packageNamePlaceholder}
                     value={pkgNameInput}
                     onChange={(e) => setPkgNameInput(e.target.value)}
                   />
@@ -353,7 +361,7 @@ export function NewBookingForm({
                     type="text"
                     inputMode="numeric"
                     className="tabular-nums"
-                    placeholder="Giá gói (VND)"
+                    placeholder={vi.bookings.newForm.packagePricePlaceholder}
                     value={formatVNDInput(pkgPriceInput)}
                     onChange={(e) => setPkgPriceInput(parseVNDInput(e.target.value))}
                   />
@@ -361,17 +369,17 @@ export function NewBookingForm({
                     type="button"
                     disabled={isPkgPending}
                     onClick={handleSavePackage}
-                    className="bg-[#3b8ce2] text-white hover:bg-[#2573c7]"
+                    className="bg-[#0297de] text-white hover:bg-[#2573c7]"
                   >
                     {editingPkgId ? (
                       <>
                         <Check className="mr-1.5 h-4 w-4" />
-                        Cập nhật & Chọn
+                        {vi.bookings.newForm.updateAndSelectBtn}
                       </>
                     ) : (
                       <>
                         <Plus className="mr-1.5 h-4 w-4" />
-                        Thêm & Chọn luôn
+                        {vi.bookings.newForm.addAndSelectBtn}
                       </>
                     )}
                   </Button>
@@ -390,17 +398,17 @@ export function NewBookingForm({
                             <span className="font-semibold text-slate-800 truncate">
                               {pkg.name}
                             </span>
-                            <span className="font-bold text-[#3b8ce2]">
+                            <span className="font-bold text-[#0297de]">
                               {formatVND(pkg.price)}
                             </span>
                             {!pkg.is_active && (
                               <Badge variant="secondary" className="text-[10px]">
-                                Đang ẩn
+                                {vi.bookings.newForm.hiddenBadge}
                               </Badge>
                             )}
                             {isCurrent && (
-                              <Badge className="bg-[#3b8ce2] text-white text-[10px]">
-                                Đang chọn
+                              <Badge className="bg-[#0297de] text-white text-[10px]">
+                                {vi.bookings.newForm.selectedBadge}
                               </Badge>
                             )}
                           </div>
@@ -411,13 +419,13 @@ export function NewBookingForm({
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 px-2 text-xs text-[#3b8ce2] hover:bg-[#e3f1fd]"
+                                className="h-7 px-2 text-xs text-[#0297de] hover:bg-[#e3f1fd]"
                                 onClick={() => {
                                   form.setValue("package_id", pkg.id);
                                   form.setValue("title", pkg.name);
                                 }}
                               >
-                                Chọn
+                                {vi.bookings.newForm.selectBtn}
                               </Button>
                             )}
                             <Button
@@ -428,7 +436,7 @@ export function NewBookingForm({
                               disabled={isPkgPending}
                               onClick={() => handleTogglePkgActive(pkg)}
                             >
-                              {pkg.is_active ? "Ẩn" : "Hiện"}
+                              {pkg.is_active ? vi.bookings.newForm.hideBtn : vi.bookings.newForm.showBtn}
                             </Button>
                             <Button
                               type="button"
@@ -437,7 +445,7 @@ export function NewBookingForm({
                               className="h-7 w-7"
                               disabled={isPkgPending}
                               onClick={() => startEditPackage(pkg)}
-                              title="Sửa gói"
+                              title={vi.bookings.newForm.editPackageTitle}
                             >
                               <Pencil className="h-3.5 w-3.5 text-slate-600" />
                             </Button>
@@ -448,7 +456,7 @@ export function NewBookingForm({
                               className="h-7 w-7"
                               disabled={isPkgPending}
                               onClick={() => handleDeletePkg(pkg)}
-                              title="Xóa gói"
+                              title={vi.bookings.newForm.deletePackageTitleAttr}
                             >
                               <Trash2 className="h-3.5 w-3.5 text-destructive" />
                             </Button>
@@ -486,9 +494,9 @@ export function NewBookingForm({
                       resetPkgEditor();
                       setShowPackageManager(true);
                     }}
-                    title="Thêm nhanh gói dịch vụ mới"
+                    title={vi.bookings.newForm.quickAddPackageTitle}
                   >
-                    <Plus className="h-4 w-4 text-[#3b8ce2]" />
+                    <Plus className="h-4 w-4 text-[#0297de]" />
                   </Button>
                 </div>
               </div>
@@ -510,7 +518,7 @@ export function NewBookingForm({
                 <div className="space-y-1.5">
                   <Label>{vi.bookings.form.customItemName}</Label>
                   <Input
-                    placeholder="Ví dụ: Chụp ngoại cảnh 2 tiếng"
+                    placeholder={vi.bookings.newForm.customItemPlaceholder}
                     {...form.register("custom_item_name")}
                   />
                 </div>
@@ -534,7 +542,7 @@ export function NewBookingForm({
 
             <div className="space-y-1.5">
               <Label>{vi.common.note}</Label>
-              <Textarea rows={2} placeholder="Yêu cầu concept, trang phục..." {...form.register("note")} />
+              <Textarea rows={2} placeholder={vi.bookings.newForm.notePlaceholder} {...form.register("note")} />
             </div>
           </CardContent>
         </Card>

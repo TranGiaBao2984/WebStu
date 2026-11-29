@@ -2,6 +2,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { fail, type ActionResult } from "./action-result";
+import { vi } from "@/i18n/vi";
 
 export type AppSupabaseClient = SupabaseClient<Database>;
 
@@ -19,7 +20,7 @@ interface SafeParseSchema<TOutput> {
 }
 
 export class UnauthorizedActionError extends Error {
-  constructor(message = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.") {
+  constructor(message = vi.errors.unauthorized) {
     super(message);
     this.name = "UnauthorizedActionError";
   }
@@ -52,7 +53,7 @@ export function defineAction<TInput, TOutput>(
         "UNAUTHORIZED",
         err instanceof UnauthorizedActionError
           ? err.message
-          : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+          : vi.errors.unauthorized
       );
     }
 
@@ -60,7 +61,7 @@ export function defineAction<TInput, TOutput>(
     if (!parsed.success) {
       return fail(
         "VALIDATION_ERROR",
-        parsed.error.issues[0]?.message ?? "Dữ liệu nhập vào không hợp lệ."
+        parsed.error.issues[0]?.message ?? vi.errors.validationDefault
       );
     }
 
@@ -68,7 +69,7 @@ export function defineAction<TInput, TOutput>(
       return await handler(parsed.data, ctx);
     } catch (err) {
       console.error("[ACTION_UNEXPECTED_ERROR]", err);
-      return fail("INTERNAL_ERROR", "Đã xảy ra lỗi hệ thống. Vui lòng thử lại.");
+      return fail("INTERNAL_ERROR", vi.errors.internal);
     }
   };
 }
@@ -85,7 +86,7 @@ export function defineAuthedAction<TOutput>(
         "UNAUTHORIZED",
         err instanceof UnauthorizedActionError
           ? err.message
-          : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+          : vi.errors.unauthorized
       );
     }
 
@@ -93,7 +94,7 @@ export function defineAuthedAction<TOutput>(
       return await handler(ctx);
     } catch (err) {
       console.error("[ACTION_UNEXPECTED_ERROR]", err);
-      return fail("INTERNAL_ERROR", "Đã xảy ra lỗi hệ thống. Vui lòng thử lại.");
+      return fail("INTERNAL_ERROR", vi.errors.internal);
     }
   };
 }

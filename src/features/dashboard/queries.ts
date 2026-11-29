@@ -3,6 +3,7 @@ import { formatVND } from "@/lib/money";
 import { parseTstzRange, getDateKeyHCM, formatDateVN } from "@/lib/date";
 import { getMonthlyFinanceReport, type FinanceMonthReport } from "@/features/finance/queries";
 import type { BookingStatusValue } from "@/features/bookings/schema";
+import { vi } from "@/i18n/vi";
 
 export interface DashboardUpcomingSession {
   id: string;
@@ -120,15 +121,15 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
     if (remaining <= 0) continue;
 
     const shortCode = `#${row.code.slice(-6)}`;
-    const clientName = client?.name ?? "Khách lẻ";
+    const clientName = client?.name ?? vi.clients.walkInClient;
 
     actionItems.push({
       id: `debt-${row.id}`,
       tone: "warning",
-      title: `Lịch hoàn thành còn nợ ${formatVND(remaining)}`,
+      title: vi.dashboard.actionItems.debtTitle(formatVND(remaining)),
       detail: `${shortCode} • ${row.title} (${clientName})`,
       href: `/bookings/${row.id}`,
-      ctaLabel: "Thu nốt",
+      ctaLabel: vi.dashboard.actionItems.debtCta,
     });
   }
 
@@ -164,7 +165,7 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
 
     const c = unwrapOne(b.clients);
     const shortCode = `#${b.code.slice(-6)}`;
-    const clientName = c?.name ?? "Khách lẻ";
+    const clientName = c?.name ?? vi.clients.walkInClient;
 
     ensureDay(sessionDay).sessions.push({
       id: row.id,
@@ -221,28 +222,28 @@ export async function getDashboardSummary(monthStart: string, todayKey: string):
       actionItems.unshift({
         id: `album-today-${al.id}`,
         tone: "urgent",
-        title: `Hạn giao ảnh hôm nay: ${al.title}`,
-        detail: "Kiểm tra tiến độ retouch và bàn giao đúng hẹn cho khách",
+        title: vi.dashboard.actionItems.albumTodayTitle(al.title),
+        detail: vi.dashboard.actionItems.albumTodayDetail,
         href: "/albums",
-        ctaLabel: "Mở album",
+        ctaLabel: vi.dashboard.actionItems.albumTodayCta,
       });
     } else if (al.status === "client_done") {
       actionItems.unshift({
         id: `album-done-${al.id}`,
         tone: "info",
-        title: `Khách đã chốt ảnh: ${al.title}`,
-        detail: "Lấy mã ảnh khách chọn và chuyển sang retouch",
+        title: vi.dashboard.actionItems.albumDoneTitle(al.title),
+        detail: vi.dashboard.actionItems.albumDoneDetail,
         href: "/albums",
-        ctaLabel: "Xem mã",
+        ctaLabel: vi.dashboard.actionItems.albumDoneCta,
       });
     } else if (isOverdue && al.due_date) {
       actionItems.push({
         id: `album-overdue-${al.id}`,
         tone: "warning",
-        title: `Album quá hạn (${formatDateVN(al.due_date)})`,
+        title: vi.dashboard.actionItems.albumOverdueTitle(formatDateVN(al.due_date)),
         detail: al.title,
         href: "/albums",
-        ctaLabel: "Xử lý",
+        ctaLabel: vi.dashboard.actionItems.albumOverdueCta,
       });
     }
 

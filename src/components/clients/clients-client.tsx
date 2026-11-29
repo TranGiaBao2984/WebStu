@@ -92,9 +92,9 @@ export function ClientsClient({
 
   const handleAnonymize = async (client: ClientWithStats) => {
     const confirmed = await confirm({
-      title: "Ẩn danh hóa dữ liệu khách hàng",
-      description: `Xóa toàn bộ thông tin định danh (họ tên thật, SĐT, link mạng xã hội) của "${client.name}" theo Nghị định 13/2023/NĐ-CP? Lịch sử doanh thu vẫn được giữ lại cho sổ kế toán.`,
-      confirmText: "Xác nhận ẩn danh",
+      title: vi.clients.list.anonymizeTitle,
+      description: vi.clients.list.anonymizeDesc(client.name),
+      confirmText: vi.clients.privacy.anonymizeConfirmBtn,
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -104,7 +104,7 @@ export function ClientsClient({
       if (!res.ok) {
         toast.error(res.message);
       } else {
-        toast.success("Đã ẩn danh hóa dữ liệu cá nhân của khách hàng.");
+        toast.success(vi.clients.list.anonymizedToast);
         router.refresh();
       }
     });
@@ -112,9 +112,9 @@ export function ClientsClient({
 
   const handleDelete = async (client: ClientWithStats) => {
     const confirmed = await confirm({
-      title: "Xóa khách hàng",
-      description: `Bạn có chắc muốn xóa khách hàng "${client.name}" không?`,
-      confirmText: "Xóa khách hàng",
+      title: vi.clients.list.deleteTitle,
+      description: vi.clients.list.deleteDesc(client.name),
+      confirmText: vi.clients.list.deleteConfirmBtn,
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -139,12 +139,12 @@ export function ClientsClient({
 
   const handleExportClientsCsv = () => {
     if (initialClients.length === 0) {
-      toast.error("Chưa có dữ liệu khách hàng để xuất.");
+      toast.error(vi.clients.list.exportEmptyToast);
       return;
     }
 
     const rows: (string | number | null | undefined)[][] = [
-      ["Họ và tên", "Số điện thoại", "Nguồn khách", "Link mạng xã hội", "Số buổi chụp", "Tổng chi tiêu (VND)", "Phân loại"],
+      [...vi.clients.list.csvHeaders],
       ...initialClients.map((c) => [
         c.name,
         c.phone ?? "",
@@ -152,12 +152,12 @@ export function ClientsClient({
         c.link ?? "",
         c.sessionsCount,
         c.totalSpent,
-        c.isReturning ? "Khách quay lại" : "Khách mới",
+        c.isReturning ? vi.clients.returningBadge : vi.clients.list.newClientBadge,
       ]),
     ];
 
     downloadCsv(`data-khach-hang-${getDateKeyHCM()}.csv`, rows);
-    toast.success(`Đã xuất danh sách ${initialClients.length} khách hàng (CSV chuẩn Excel).`);
+    toast.success(vi.clients.list.exportSuccessToast(initialClients.length));
   };
 
   return (
@@ -174,14 +174,14 @@ export function ClientsClient({
             />
           </div>
           <Button type="submit" variant="secondary">
-            Tìm
+            {vi.clients.list.searchBtn}
           </Button>
         </form>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={handleExportClientsCsv}>
             <Download className="mr-1.5 h-4 w-4" />
-            Xuất CSV
+            {vi.clients.list.exportCsvBtn}
           </Button>
           <Button onClick={openCreate}>
             <Plus className="mr-1.5 h-4 w-4" />
@@ -279,7 +279,7 @@ export function ClientsClient({
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {initialClients.map((client) => {
-            const isAnonymized = client.name.startsWith("Khách ẩn danh");
+            const isAnonymized = client.name.startsWith(vi.clients.anonymizedPrefix.trim());
             return (
               <Card key={client.id} className="transition-shadow hover:shadow-sm">
                 <CardContent className="flex flex-col justify-between gap-3 p-4">
@@ -296,7 +296,7 @@ export function ClientsClient({
                         {client.source && <Badge variant="outline">{client.source}</Badge>}
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        {client.phone || "Chưa có SĐT"}
+                        {client.phone || vi.clients.noPhone}
                       </p>
                     </div>
 
@@ -305,10 +305,10 @@ export function ClientsClient({
                         <Link
                           href={`/bookings/new?clientId=${client.id}`}
                           className={buttonVariants({ variant: "secondary", size: "sm" })}
-                          title="Tạo lịch hẹn nhanh cho khách này"
+                          title={vi.clients.list.quickBookTitle}
                         >
                           <CalendarPlus className="mr-1 h-3.5 w-3.5" />
-                          Đặt lịch
+                          {vi.clients.list.quickBookBtn}
                         </Link>
                       )}
                       {client.link && (
@@ -317,7 +317,7 @@ export function ClientsClient({
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                          title="Mở trang cá nhân"
+                          title={vi.clients.list.openSocialTitle}
                         >
                           <ExternalLink className="h-4 w-4" />
                         </a>
@@ -338,7 +338,7 @@ export function ClientsClient({
                           variant="ghost"
                           disabled={isPending}
                           onClick={() => handleAnonymize(client)}
-                          title="Ẩn danh hóa dữ liệu (Nghị định 13)"
+                          title={vi.clients.list.anonymizeIconTitle}
                         >
                           <UserX className="h-4 w-4 text-amber-600" />
                         </Button>
@@ -361,7 +361,7 @@ export function ClientsClient({
                       <span className="block text-xs text-muted-foreground">
                         {vi.clients.sessionsCount}
                       </span>
-                      <span className="font-semibold">{client.sessionsCount} buổi</span>
+                      <span className="font-semibold">{vi.clients.list.sessionsUnit(client.sessionsCount)}</span>
                     </div>
                     <div>
                       <span className="block text-xs text-muted-foreground">

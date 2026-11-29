@@ -80,32 +80,40 @@ export function BookingDetailClient({
 
   const [payKind, setPayKind] = useState<"deposit" | "balance" | "refund">("balance");
   const [payAmount, setPayAmount] = useState(Math.max(0, financials.remaining));
-  const [payMethod, setPayMethod] = useState("Chuyển khoản");
+  const [payMethod, setPayMethod] = useState<string>(vi.bookings.validation.defaultDepositMethod);
 
   const handleCopyBookingMessage = async () => {
-    const greeting = client?.name ? `Chào ${client.name},` : "Chào bạn,";
+    const greeting = client?.name
+      ? vi.bookings.detail.copyGreetingNamed(client.name)
+      : vi.bookings.detail.copyGreetingGeneric;
     const sessionLines =
       sessions.length > 0
-        ? sessions.map(
-            (s) =>
-              `• Thời gian: ${formatDateVN(s.startIso)} (${formatTimeVN(s.startIso)} – ${formatTimeVN(s.endIso)})${
-                s.location ? ` | Địa điểm: ${s.location}` : ""
-              }`
+        ? sessions.map((s) =>
+            vi.bookings.detail.copySessionLine(
+              formatDateVN(s.startIso),
+              formatTimeVN(s.startIso),
+              formatTimeVN(s.endIso),
+              s.location
+            )
           )
-        : ["• Thời gian: Đang cập nhật"];
+        : [vi.bookings.detail.copySessionPending];
 
     const message = [
-      `${greeting} Studio gửi bạn thông tin xác nhận lịch chụp (${shortCode}) — "${booking.title}":`,
+      vi.bookings.detail.copyHeaderLine(greeting, shortCode, booking.title),
       ...sessionLines,
-      `• Tổng chi phí: ${formatVND(financials.total)} | Đã thanh toán: ${formatVND(financials.paid)} | Còn lại: ${formatVND(financials.remaining)}`,
-      booking.note ? `• Ghi chú: ${booking.note}` : "",
-      "Cảm ơn bạn đã tin tưởng Studio. Hẹn gặp bạn tại buổi chụp nhé!",
+      vi.bookings.detail.copyFinanceLine(
+        formatVND(financials.total),
+        formatVND(financials.paid),
+        formatVND(financials.remaining)
+      ),
+      booking.note ? vi.bookings.detail.copyNoteLine(booking.note) : "",
+      vi.bookings.detail.copyClosingLine,
     ]
       .filter(Boolean)
       .join("\n");
 
     await navigator.clipboard.writeText(message);
-    toast.success("Đã chép mẫu tin nhắn xác nhận lịch hẹn gửi khách.");
+    toast.success(vi.bookings.detail.copiedMessageToast);
   };
 
   const handleOpenOrCreateDocument = () => {
@@ -119,7 +127,7 @@ export function BookingDetailClient({
       if (!res.ok) {
         toast.error(res.message);
       } else {
-        toast.success("Đã xuất Phiếu xác nhận dịch vụ.");
+        toast.success(vi.bookings.detail.exportedDocToast);
         router.refresh();
         setIsDocModalOpen(true);
       }
@@ -133,7 +141,7 @@ export function BookingDetailClient({
       if (!res.ok) {
         toast.error(res.message);
       } else {
-        toast.success(`Đã đồng bộ số liệu mới nhất cho phiếu ${latestDoc.code}.`);
+        toast.success(vi.documents.syncedToast(latestDoc.code));
         router.refresh();
       }
     });
@@ -141,9 +149,9 @@ export function BookingDetailClient({
 
   const handleDeleteBooking = async () => {
     const confirmed = await confirm({
-      title: "Xóa lịch hẹn",
-      description: `Bạn có chắc muốn xóa lịch hẹn "${shortCode} - ${booking.title}" không? Dữ liệu ca chụp và thanh toán của lịch này cũng sẽ bị xóa.`,
-      confirmText: "Xóa lịch hẹn",
+      title: vi.bookings.list.deleteConfirmTitle,
+      description: vi.bookings.list.deleteConfirmDesc(shortCode, booking.title),
+      confirmText: vi.bookings.list.deleteConfirmBtn,
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -265,7 +273,7 @@ export function BookingDetailClient({
         <div className="flex flex-wrap items-center gap-2.5">
           {client && (
             <div className="mr-1 text-sm text-muted-foreground">
-              Khách hàng: <span className="font-semibold text-foreground">{client.name}</span>
+              {vi.bookings.detail.clientPrefix} <span className="font-semibold text-foreground">{client.name}</span>
               {client.phone ? ` — ${client.phone}` : ""}
             </div>
           )}
@@ -274,10 +282,10 @@ export function BookingDetailClient({
             variant="outline"
             size="sm"
             onClick={handleCopyBookingMessage}
-            title="Chép tin nhắn tóm tắt lịch chụp & công nợ để gửi Zalo/Messenger"
+            title={vi.bookings.detail.copyMessageTitle}
           >
             <MessageSquareText className="mr-1.5 h-4 w-4" />
-            Chép tin nhắn
+            {vi.bookings.detail.copyMessageBtn}
           </Button>
           <Button
             type="button"
@@ -287,7 +295,7 @@ export function BookingDetailClient({
             onClick={handleOpenOrCreateDocument}
           >
             <FileText className="mr-1.5 h-4 w-4" />
-            {latestDoc ? "Phiếu xác nhận" : "Xuất phiếu xác nhận"}
+            {latestDoc ? vi.bookings.detail.docBtn : vi.bookings.detail.exportDocBtn}
           </Button>
           <Button
             type="button"
@@ -297,7 +305,7 @@ export function BookingDetailClient({
             onClick={handleDeleteBooking}
           >
             <Trash2 className="mr-1.5 h-4 w-4" />
-            Xóa lịch hẹn
+            {vi.bookings.detail.deleteBookingBtn}
           </Button>
         </div>
       </div>
@@ -378,7 +386,7 @@ export function BookingDetailClient({
               type="text"
               inputMode="numeric"
               className="tabular-nums"
-              placeholder="Số tiền VND"
+              placeholder={vi.bookings.detail.amountPlaceholder}
               value={formatVNDInput(payAmount)}
               onChange={(e) => setPayAmount(parseVNDInput(e.target.value))}
             />
@@ -397,7 +405,7 @@ export function BookingDetailClient({
 
             <Button type="submit" disabled={isPending}>
               <Plus className="mr-1 h-4 w-4" />
-              Ghi nhận
+              {vi.bookings.detail.recordPaymentBtn}
             </Button>
           </form>
 
@@ -478,7 +486,7 @@ export function BookingDetailClient({
               />
               <Button type="submit" disabled={isPending}>
                 <Plus className="mr-1 h-4 w-4" />
-                Thêm ca
+                {vi.bookings.detail.addSessionBtn}
               </Button>
             </div>
           </form>
@@ -495,8 +503,8 @@ export function BookingDetailClient({
                       {formatTimeVN(s.endIso)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {s.location || "Chưa ghi địa điểm"}
-                      {s.crew_note ? ` • Ê-kíp: ${s.crew_note}` : ""}
+                      {s.location || vi.bookings.detail.noLocation}
+                      {s.crew_note ? `${vi.bookings.detail.crewNotePrefix}${s.crew_note}` : ""}
                     </p>
                   </div>
                   <Button
@@ -563,7 +571,7 @@ export function BookingDetailClient({
                   }
                 }}
               >
-                <option value="">-- Chọn gói dịch vụ --</option>
+                <option value="">{vi.bookings.detail.selectPackagePlaceholder}</option>
                 {packages.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({formatVND(p.price)})
@@ -572,7 +580,7 @@ export function BookingDetailClient({
               </select>
             ) : (
               <Input
-                placeholder="Tên dịch vụ / phụ thu..."
+                placeholder={vi.bookings.detail.customItemPlaceholder}
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
               />
@@ -582,14 +590,14 @@ export function BookingDetailClient({
               type="text"
               inputMode="numeric"
               className="tabular-nums"
-              placeholder="Số tiền VND"
+              placeholder={vi.bookings.detail.amountPlaceholder}
               value={formatVNDInput(itemAmount)}
               onChange={(e) => setItemAmount(parseVNDInput(e.target.value))}
             />
 
             <Button type="submit" disabled={isPending}>
               <Plus className="mr-1 h-4 w-4" />
-              Thêm
+              {vi.bookings.detail.addItemBtn}
             </Button>
           </form>
 

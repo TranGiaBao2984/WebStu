@@ -9,6 +9,7 @@ import { getBookingDetail } from "@/features/bookings/queries";
 import { getStudioSettings } from "@/features/settings/queries";
 import type { Json } from "@/types/database";
 import type { DocumentSnapshot } from "./queries";
+import { vi } from "@/i18n/vi";
 
 async function buildSnapshotPayload(bookingId: string): Promise<DocumentSnapshot | null> {
   const [detail, studio] = await Promise.all([
@@ -20,7 +21,7 @@ async function buildSnapshotPayload(bookingId: string): Promise<DocumentSnapshot
 
   return {
     studio: {
-      name: studio?.studio_name ?? "Studio của tôi",
+      name: studio?.studio_name ?? vi.common.appName,
       phone: studio?.phone ?? null,
       doc_footer: studio?.doc_footer ?? null,
     },
@@ -33,7 +34,7 @@ async function buildSnapshotPayload(bookingId: string): Promise<DocumentSnapshot
       note: detail.booking.note,
     },
     client: {
-      name: detail.client?.name ?? "Khách lẻ",
+      name: detail.client?.name ?? vi.clients.walkInClient,
       phone: detail.client?.phone ?? null,
     },
     items: detail.items.map((it) => ({
@@ -67,18 +68,18 @@ export async function createBookingDocumentAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedBookingId = uuidSchema.safeParse(bookingId);
   if (!parsedBookingId.success) {
-    return fail("VALIDATION_ERROR", "Vui lòng chọn lịch hẹn cần xuất phiếu.");
+    return fail("VALIDATION_ERROR", vi.documents.validation.selectBooking);
   }
 
   const snapshot = await buildSnapshotPayload(parsedBookingId.data);
   if (!snapshot) {
-    return fail("NOT_FOUND", "Không tìm thấy dữ liệu lịch hẹn.");
+    return fail("NOT_FOUND", vi.documents.validation.bookingNotFound);
   }
 
   const docCode = `PXN-${snapshot.booking.code.slice(-6)}-${Date.now().toString().slice(-4)}`;
@@ -112,19 +113,19 @@ export async function syncBookingDocumentAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedDocId = uuidSchema.safeParse(docId);
   const parsedBookingId = uuidSchema.safeParse(bookingId);
   if (!parsedDocId.success || !parsedBookingId.success) {
-    return fail("VALIDATION_ERROR", "Mã phiếu xác nhận hoặc lịch hẹn không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.documents.validation.invalidDocOrBooking);
   }
 
   const snapshot = await buildSnapshotPayload(parsedBookingId.data);
   if (!snapshot) {
-    return fail("NOT_FOUND", "Lịch hẹn gốc đã bị xóa nên không thể đồng bộ.");
+    return fail("NOT_FOUND", vi.documents.validation.bookingDeletedCannotSync);
   }
 
   const { error } = await ctx.supabase
@@ -157,13 +158,13 @@ export async function deleteBookingDocumentAction(
       "UNAUTHORIZED",
       err instanceof UnauthorizedActionError
         ? err.message
-        : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        : vi.errors.unauthorized
     );
   }
 
   const parsedDocId = uuidSchema.safeParse(docId);
   if (!parsedDocId.success) {
-    return fail("VALIDATION_ERROR", "Mã phiếu xác nhận không hợp lệ.");
+    return fail("VALIDATION_ERROR", vi.documents.validation.invalidDocId);
   }
 
   const { error } = await ctx.supabase

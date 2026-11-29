@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateKeySchema, httpsUrlSchema, uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 
 export const ALBUM_STATUSES = [
   "draft",
@@ -12,19 +13,19 @@ export const ALBUM_STATUSES = [
 ] as const;
 
 export const albumStatusSchema = z.enum(ALBUM_STATUSES, {
-  message: "Trạng thái album không hợp lệ.",
+  message: vi.albums.validation.invalidStatus,
 });
 
 export const createAlbumSchema = z
   .object({
     booking_id: z.string().optional().or(z.literal("")),
-    title: z.string().trim().min(1, "Vui lòng nhập tên Album.").max(160, "Tên Album tối đa 160 ký tự."),
+    title: z.string().trim().min(1, vi.albums.validation.titleRequired).max(160, vi.albums.validation.titleMax),
     source_ref: httpsUrlSchema,
     max_selectable: z
       .number()
-      .int("Số ảnh tối đa phải là số nguyên.")
-      .min(1, "Số ảnh tối đa phải lớn hơn 0.")
-      .max(5000, "Số ảnh tối đa không vượt quá 5000.")
+      .int(vi.albums.validation.maxSelectableInt)
+      .min(1, vi.albums.validation.maxSelectableMin)
+      .max(5000, vi.albums.validation.maxSelectableMax)
       .nullable()
       .optional(),
     due_date: z.string().optional().or(z.literal("")),
@@ -34,14 +35,14 @@ export const createAlbumSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["booking_id"],
-        message: "Lịch hẹn được chọn không hợp lệ.",
+        message: vi.albums.validation.invalidBooking,
       });
     }
     if (val.due_date && !dateKeySchema.safeParse(val.due_date).success) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["due_date"],
-        message: "Hạn chọn ảnh không hợp lệ.",
+        message: vi.albums.validation.invalidDueDate,
       });
     }
   });
@@ -49,7 +50,7 @@ export const createAlbumSchema = z
 export const publicAlbumTokenSchema = z
   .string()
   .trim()
-  .regex(/^[a-f0-9]{24,64}$/i, "Đường dẫn album không hợp lệ.");
+  .regex(/^[a-f0-9]{24,64}$/i, vi.albums.validation.invalidToken);
 
 export const submitPublicSelectionSchema = z.object({
   token: publicAlbumTokenSchema,
@@ -58,11 +59,11 @@ export const submitPublicSelectionSchema = z.object({
       z
         .string()
         .trim()
-        .min(1, "Mã ảnh không được để trống.")
-        .max(120, "Mỗi mã ảnh tối đa 120 ký tự.")
+        .min(1, vi.albums.validation.fileCodeRequired)
+        .max(120, vi.albums.validation.fileCodeMax)
     )
-    .max(1000, "Danh sách chọn tối đa 1000 mã ảnh."),
-  clientNote: z.string().trim().max(1000, "Ghi chú tối đa 1000 ký tự."),
+    .max(1000, vi.albums.validation.filesMax),
+  clientNote: z.string().trim().max(1000, vi.albums.validation.noteMax),
   finalize: z.boolean(),
 });
 

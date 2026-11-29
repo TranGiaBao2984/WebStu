@@ -10,6 +10,7 @@ import {
 } from "@/features/clients/privacy-actions";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { vi } from "@/i18n/vi";
 
 interface MinimalClient {
   id: string;
@@ -44,7 +45,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
       a.click();
       a.remove();
       URL.revokeObjectURL(downloadUrl);
-      toast.success("Đã xuất bản sao dữ liệu cá nhân (JSON) theo Điều 14 Nghị định 13.");
+      toast.success(vi.clients.privacy.exportedToast);
     });
   };
 
@@ -52,9 +53,9 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
     if (!selectedId) return;
     const target = clients.find((c) => c.id === selectedId);
     const confirmed = await confirm({
-      title: "Ẩn danh hóa dữ liệu cá nhân",
-      description: `Xác nhận ẩn danh hóa vĩnh viễn thông tin cá nhân (Họ tên, SĐT, Link MXH) của "${target?.name}" theo yêu cầu xóa dữ liệu Nghị định 13/2023/NĐ-CP? Lịch sử doanh thu và mã lịch hẹn cũ vẫn được giữ nguyên để không sai lệch sổ sách.`,
-      confirmText: "Xác nhận ẩn danh",
+      title: vi.clients.privacy.anonymizeTitle,
+      description: vi.clients.privacy.anonymizeDesc(target?.name ?? ""),
+      confirmText: vi.clients.privacy.anonymizeConfirmBtn,
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -66,7 +67,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
         return;
       }
       setSelectedId("");
-      toast.success("Đã ẩn danh hóa dữ liệu định danh khách hàng thành công.");
+      toast.success(vi.clients.privacy.anonymizedToast);
       router.refresh();
     });
   };
@@ -80,10 +81,10 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
           </div>
           <div>
             <h2 className="text-sm font-semibold">
-              Tuân thủ Nghị định 13/2023/NĐ-CP (Quyền chủ thể dữ liệu)
+              {vi.clients.privacy.panelTitle}
             </h2>
             <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
-              Xuất bản sao hồ sơ dữ liệu cá nhân hoặc ẩn danh hóa thông tin định danh khi khách hàng yêu cầu xóa dữ liệu.
+              {vi.clients.privacy.panelDesc}
             </p>
           </div>
         </div>
@@ -93,7 +94,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
           target="_blank"
           className="text-xs font-medium text-primary hover:underline shrink-0"
         >
-          Xem Chính sách bảo mật ↗
+          {vi.clients.privacy.viewPolicyLink}
         </Link>
       </div>
 
@@ -103,10 +104,10 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
           onChange={(e) => setSelectedId(e.target.value)}
           className="h-10 flex-1 rounded-xl border bg-background px-3.5 text-sm focus:border-primary focus:outline-none"
         >
-          <option value="">-- Chọn khách hàng cần trích xuất hoặc ẩn danh --</option>
+          <option value="">{vi.clients.privacy.selectClientPlaceholder}</option>
           {clients.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name} ({c.phone || "Chưa có SĐT"})
+              {c.name} ({c.phone || vi.clients.noPhone})
             </option>
           ))}
         </select>
@@ -123,7 +124,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
             ) : (
               <Download className="h-3.5 w-3.5" />
             )}
-            Xuất dữ liệu (JSON)
+            {vi.clients.privacy.exportJsonBtn}
           </button>
 
           <button
@@ -133,7 +134,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
             className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-destructive/10 px-4 text-xs font-medium text-destructive hover:bg-destructive/20 disabled:opacity-50 cursor-pointer"
           >
             <UserX className="h-3.5 w-3.5" />
-            Ẩn danh / Xóa PII
+            {vi.clients.privacy.anonymizeBtn}
           </button>
         </div>
       </div>

@@ -29,12 +29,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { vi } from "@/i18n/vi";
 
-const SCOPE_LABELS: Record<"booking" | "general" | "capex", string> = {
-  booking: "Chi phí theo lịch chụp",
-  general: "Vận hành chung",
-  capex: "Đầu tư thiết bị",
-};
+const SCOPE_LABELS: Record<"booking" | "general" | "capex", string> = vi.finance.scopes;
 
 export function FinanceClient({
   selectedMonth,
@@ -80,7 +77,7 @@ export function FinanceClient({
       } else {
         setCategory("");
         setAmount(0);
-        toast.success("Đã ghi nhận khoản chi phí mới.");
+        toast.success(vi.finance.client.createdExpenseToast);
         router.refresh();
       }
     });
@@ -104,45 +101,46 @@ export function FinanceClient({
   };
 
   const handleExportCsv = () => {
+    const c = vi.finance.client;
     const rows: (string | number | null | undefined)[][] = [
-      ["BÁO CÁO TÀI CHÍNH STUDIO", `Tháng ${selectedMonth}`],
+      [c.csvReportTitle, c.csvMonthLabel(selectedMonth)],
       [],
-      ["Chỉ tiêu tổng hợp", "Số tiền (VND)"],
-      ["Doanh thu hoàn thành", r.delivered_sales],
-      ["Giá trị ký mới", r.signed_revenue],
-      ["Thực thu tiền mặt / CK", r.cash_in],
-      ["Tiền cọc thu trong tháng", r.deposit_in],
-      ["Thanh toán phần còn lại", r.balance_in],
-      ["Tổng chi phí đã trả", r.cash_out],
-      ["Hoàn tiền khách", r.refund_out],
-      ["Lợi nhuận gộp", r.gross_profit ?? 0],
-      ["Lợi nhuận ròng", r.net_profit ?? 0],
-      ["Tổng khách còn nợ", r.customer_debt],
+      [...c.csvSummaryHeaders],
+      [c.csvSummaryLabels.deliveredSales, r.delivered_sales],
+      [c.csvSummaryLabels.signedRevenue, r.signed_revenue],
+      [c.csvSummaryLabels.cashIn, r.cash_in],
+      [c.csvSummaryLabels.depositIn, r.deposit_in],
+      [c.csvSummaryLabels.balanceIn, r.balance_in],
+      [c.csvSummaryLabels.cashOut, r.cash_out],
+      [c.csvSummaryLabels.refundOut, r.refund_out],
+      [c.csvSummaryLabels.grossProfit, r.gross_profit ?? 0],
+      [c.csvSummaryLabels.netProfit, r.net_profit ?? 0],
+      [c.csvSummaryLabels.customerDebt, r.customer_debt],
       [],
-      ["SỔ CHI TIẾT KHOẢN CHI"],
-      ["Nhóm chi phí", "Nội dung khoản chi", "Mã lịch", "Tên lịch hẹn", "Số tiền (VND)", "Trạng thái", "Ngày chi"],
+      [c.csvExpenseSectionTitle],
+      [...c.csvExpenseHeaders],
       ...expenses.map((ex) => [
         SCOPE_LABELS[ex.scope],
         ex.category,
         ex.bookingShortCode ?? "",
         ex.bookingTitle ?? "",
         ex.amount,
-        ex.is_paid ? "Đã thanh toán" : "Chưa thanh toán",
+        ex.is_paid ? c.paidStatus : c.unpaidStatus,
         ex.is_paid && ex.paid_at ? formatDateVN(ex.paid_at) : "",
       ]),
     ];
 
     downloadCsv(`bao-cao-tai-chinh-${selectedMonth}.csv`, rows);
-    toast.success(`Đã xuất báo cáo tài chính tháng ${selectedMonth} (CSV chuẩn Excel).`);
+    toast.success(c.exportedCsvToast(selectedMonth));
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
         <div>
-          <p className="text-sm font-semibold">Kỳ báo cáo tài chính</p>
+          <p className="text-sm font-semibold">{vi.finance.client.periodLabel}</p>
           <p className="text-xs text-muted-foreground">
-            Doanh thu thực tế chỉ ghi nhận các lịch đã chuyển sang trạng thái Hoàn thành
+            {vi.finance.client.revenueRuleNote}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +152,7 @@ export function FinanceClient({
           />
           <Button type="button" variant="outline" size="sm" onClick={handleExportCsv}>
             <Download className="mr-1.5 h-4 w-4" />
-            Xuất CSV
+            {vi.finance.client.exportCsvBtn}
           </Button>
         </div>
       </div>
@@ -163,12 +161,12 @@ export function FinanceClient({
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Doanh thu hoàn thành</span>
+              <span>{vi.finance.client.deliveredSalesLabel}</span>
               <TrendingUp className="h-4 w-4 text-primary" />
             </div>
             <p className="mt-2 text-xl font-bold">{formatVND(r.delivered_sales)}</p>
             <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
-              Giá trị ký mới: {formatVND(r.signed_revenue)}
+              {vi.finance.client.signedRevenuePrefix(formatVND(r.signed_revenue))}
             </p>
           </CardContent>
         </Card>
@@ -176,12 +174,12 @@ export function FinanceClient({
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Thực thu tiền mặt/CK</span>
+              <span>{vi.finance.client.cashInLabel}</span>
               <ArrowDownLeft className="h-4 w-4 text-emerald-600" />
             </div>
             <p className="mt-2 text-xl font-bold text-emerald-700">{formatVND(r.cash_in)}</p>
             <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
-              Cọc: {formatVND(r.deposit_in)} • Tất toán: {formatVND(r.balance_in)}
+              {vi.finance.client.cashInSub(formatVND(r.deposit_in), formatVND(r.balance_in))}
             </p>
           </CardContent>
         </Card>
@@ -189,12 +187,12 @@ export function FinanceClient({
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Tổng chi phí đã trả</span>
+              <span>{vi.finance.client.cashOutLabel}</span>
               <ArrowUpRight className="h-4 w-4 text-destructive" />
             </div>
             <p className="mt-2 text-xl font-bold text-destructive">{formatVND(r.cash_out)}</p>
             <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
-              Hoàn khách: {formatVND(r.refund_out)}
+              {vi.finance.client.refundOutPrefix(formatVND(r.refund_out))}
             </p>
           </CardContent>
         </Card>
@@ -202,14 +200,14 @@ export function FinanceClient({
         <Card className="border-primary/30">
           <CardContent className="p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Lợi nhuận ròng</span>
+              <span>{vi.finance.client.netProfitLabel}</span>
               <AlertCircle className="h-4 w-4 text-primary" />
             </div>
             <p className="mt-2 text-xl font-bold text-amber-700">
               {formatVND(r.net_profit ?? 0)}
             </p>
             <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
-              Khách còn nợ: {formatVND(r.customer_debt)}
+              {vi.finance.client.customerDebtPrefix(formatVND(r.customer_debt))}
             </p>
           </CardContent>
         </Card>
@@ -218,46 +216,46 @@ export function FinanceClient({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            Bóc tách dòng tiền & Lợi nhuận tháng {selectedMonth}
+            {vi.finance.client.breakdownTitle(selectedMonth)}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="space-y-2 rounded-lg p-3.5 bg-muted/40">
-            <p className="font-semibold text-emerald-700">Dòng tiền vào & Công nợ</p>
+            <p className="font-semibold text-emerald-700">{vi.finance.client.cashflowInTitle}</p>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tiền cọc thu trong tháng</span>
+              <span className="text-muted-foreground">{vi.finance.client.depositInLabel}</span>
               <span className="font-medium">{formatVND(r.deposit_in)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Thanh toán phần còn lại</span>
+              <span className="text-muted-foreground">{vi.finance.client.balanceInLabel}</span>
               <span className="font-medium">{formatVND(r.balance_in)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Cọc đang giữ (lịch chưa xong)</span>
+              <span className="text-muted-foreground">{vi.finance.client.heldDepositLabel}</span>
               <span className="font-medium">{formatVND(r.held_deposit)}</span>
             </div>
             <div className="flex justify-between border-t pt-2 font-semibold">
-              <span>Tổng khách còn nợ</span>
+              <span>{vi.finance.client.totalDebtLabel}</span>
               <span className="text-primary">{formatVND(r.customer_debt)}</span>
             </div>
           </div>
 
           <div className="space-y-2 rounded-lg p-3.5 bg-muted/40">
-            <p className="font-semibold text-destructive">Chi phí & Lợi nhuận</p>
+            <p className="font-semibold text-destructive">{vi.finance.client.expensesProfitTitle}</p>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Chi phí trực tiếp theo lịch</span>
+              <span className="text-muted-foreground">{vi.finance.client.directExpenseLabel}</span>
               <span className="font-medium">{formatVND(r.cash_out_booking)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Chi phí vận hành chung</span>
+              <span className="text-muted-foreground">{vi.finance.client.generalExpenseLabel}</span>
               <span className="font-medium">{formatVND(r.cash_out_general)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Lợi nhuận gộp</span>
+              <span className="text-muted-foreground">{vi.finance.client.grossProfitLabel}</span>
               <span className="font-medium">{formatVND(r.gross_profit ?? 0)}</span>
             </div>
             <div className="flex justify-between border-t pt-2 font-semibold">
-              <span>Lợi nhuận ròng</span>
+              <span>{vi.finance.client.netProfitLabel}</span>
               <span className="text-primary">{formatVND(r.net_profit ?? 0)}</span>
             </div>
           </div>
@@ -266,38 +264,38 @@ export function FinanceClient({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Sổ chi phí Studio</CardTitle>
+          <CardTitle className="text-base">{vi.finance.client.ledgerTitle}</CardTitle>
           <CardDescription>
-            Ghi nhận chi phí thuê studio, makeup, trang phục, thiết bị hoặc vận hành hàng tháng
+            {vi.finance.client.ledgerDesc}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <form onSubmit={handleAddExpense} className="space-y-3 rounded-lg border bg-muted/40 p-3.5">
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label className="text-xs">Nhóm chi phí</Label>
+                <Label className="text-xs">{vi.finance.client.scopeLabel}</Label>
                 <select
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
                   value={scope}
                   onChange={(e) => setScope(e.target.value as "booking" | "general" | "capex")}
                 >
-                  <option value="general">Vận hành chung</option>
-                  <option value="booking">Chi phí theo lịch chụp</option>
-                  <option value="capex">Đầu tư thiết bị</option>
+                  <option value="general">{vi.finance.scopes.general}</option>
+                  <option value="booking">{vi.finance.scopes.booking}</option>
+                  <option value="capex">{vi.finance.scopes.capex}</option>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs">Nội dung khoản chi *</Label>
+                <Label className="text-xs">{vi.finance.client.categoryLabel}</Label>
                 <Input
-                  placeholder="VD: Thuê lens, Makeup, Tiền điện..."
+                  placeholder={vi.finance.client.categoryPlaceholder}
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs">Số tiền (VND) *</Label>
+                <Label className="text-xs">{vi.finance.client.amountLabel}</Label>
                 <Input
                   type="text"
                   inputMode="numeric"
@@ -317,7 +315,7 @@ export function FinanceClient({
                     value={bookingId}
                     onChange={(e) => setBookingId(e.target.value)}
                   >
-                    <option value="">-- Gắn vào lịch hẹn --</option>
+                    <option value="">{vi.finance.client.bookingOptionPlaceholder}</option>
                     {bookings.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.shortCode} - {b.title}
@@ -333,7 +331,7 @@ export function FinanceClient({
                     onChange={(e) => setIsPaid(e.target.checked)}
                     className="h-4 w-4 rounded border-input"
                   />
-                  Đã thanh toán
+                  {vi.finance.client.paidStatus}
                 </label>
 
                 {isPaid && (
@@ -348,13 +346,13 @@ export function FinanceClient({
 
               <Button type="submit" disabled={isPending}>
                 <Plus className="mr-1.5 h-4 w-4" />
-                Thêm khoản chi
+                {vi.finance.client.addExpenseBtn}
               </Button>
             </div>
           </form>
 
           {expenses.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Chưa có khoản chi phí nào được ghi nhận.</p>
+            <p className="text-sm text-muted-foreground">{vi.finance.client.emptyExpenses}</p>
           ) : (
             <div className="divide-y rounded-lg bg-muted/40">
               {expenses.map((ex) => (
@@ -374,8 +372,8 @@ export function FinanceClient({
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {ex.is_paid
-                        ? `Đã chi ngày ${formatDateVN(ex.paid_at)}`
-                        : "Chưa thanh toán (Công nợ phải trả)"}
+                        ? vi.finance.client.paidAtPrefix(formatDateVN(ex.paid_at))
+                        : vi.finance.client.unpaidPayable}
                     </p>
                   </div>
 
@@ -393,7 +391,7 @@ export function FinanceClient({
                           else router.refresh();
                         })
                       }
-                      title={ex.is_paid ? "Đánh dấu chưa trả" : "Đánh dấu đã trả"}
+                      title={ex.is_paid ? vi.finance.client.markUnpaidTitle : vi.finance.client.markPaidTitle}
                     >
                       {ex.is_paid ? (
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -411,7 +409,7 @@ export function FinanceClient({
                           const res = await deleteExpenseAction(ex.id);
                           if (!res.ok) toast.error(res.message);
                           else {
-                            toast.success("Đã xóa khoản chi.");
+                            toast.success(vi.finance.client.deletedExpenseToast);
                             router.refresh();
                           }
                         })

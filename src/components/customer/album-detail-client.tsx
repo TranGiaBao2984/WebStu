@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { PortfolioPhoto } from "@/features/portfolio/types";
+import { vi } from "@/i18n/vi";
 
 export function AlbumDetailClient({
   albumName,
@@ -73,7 +74,7 @@ export function AlbumDetailClient({
             className="inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs uppercase tracking-widest text-[#a39e93] hover:text-[#F7F3E4] transition-colors"
           >
             <span>←</span>
-            <span>Quay lại</span>
+            <span>{vi.customerPage.albumDetail.back}</span>
           </Link>
         </div>
 
@@ -85,7 +86,7 @@ export function AlbumDetailClient({
         </Link>
 
         <div className="flex justify-end text-[11px] sm:text-xs tracking-widest uppercase text-[#a39e93]">
-          {albumPhotos.length} ảnh
+          {vi.customerPage.albumDetail.photoCount(albumPhotos.length)}
         </div>
       </header>
 
@@ -106,13 +107,13 @@ export function AlbumDetailClient({
         {albumPhotos.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-[#a39e93] mb-6">
-              Không tìm thấy hình ảnh trong album này.
+              {vi.customerPage.albumDetail.emptyAlbum}
             </p>
             <Link
               href="/customer"
               className="border border-[#F7F3E4]/30 px-6 py-2.5 text-xs uppercase tracking-widest hover:bg-[#F7F3E4] hover:text-[#171410] transition"
             >
-              Quay lại chọn Album
+              {vi.customerPage.albumDetail.backToAlbums}
             </Link>
           </div>
         ) : (
@@ -164,7 +165,7 @@ export function AlbumDetailClient({
         >
           <button
             onClick={() => setLightboxIndex(null)}
-            aria-label="Đóng"
+            aria-label={vi.customerPage.albumDetail.closeLightboxAria}
             className="absolute top-3 right-4 sm:top-6 sm:right-8 z-10 text-3xl sm:text-4xl text-[#F7F3E4]/75 hover:text-[#F7F3E4] p-2 cursor-pointer"
           >
             ×
@@ -174,7 +175,7 @@ export function AlbumDetailClient({
               e.stopPropagation();
               handlePrev();
             }}
-            aria-label="Ảnh trước"
+            aria-label={vi.customerPage.albumDetail.prevPhotoAria}
             className="absolute left-1 sm:left-4 md:left-8 z-10 text-2xl sm:text-3xl text-[#F7F3E4]/75 hover:text-[#F7F3E4] p-3 sm:p-4 cursor-pointer"
           >
             ❮
@@ -190,7 +191,7 @@ export function AlbumDetailClient({
               e.stopPropagation();
               handleNext();
             }}
-            aria-label="Ảnh tiếp theo"
+            aria-label={vi.customerPage.albumDetail.nextPhotoAria}
             className="absolute right-1 sm:right-4 md:right-8 z-10 text-2xl sm:text-3xl text-[#F7F3E4]/75 hover:text-[#F7F3E4] p-3 sm:p-4 cursor-pointer"
           >
             ❯

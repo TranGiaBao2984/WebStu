@@ -4,6 +4,7 @@ import { useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { vi } from "@/i18n/vi";
 
 export function Dialog({
   open,
@@ -74,7 +75,7 @@ export function Dialog({
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            aria-label="Đóng hộp thoại"
+            aria-label={vi.ui.closeDialogAria}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <X className="h-4 w-4" />

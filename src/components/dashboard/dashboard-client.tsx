@@ -83,8 +83,8 @@ export function DashboardClient({
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Tổng quan
         </h1>
-        <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-primary" />
+        <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-[#0297DE]" />
           Hôm nay: {formatDateVN(`${todayKey}T12:00:00+07:00`)}
         </span>
       </div>
@@ -93,14 +93,14 @@ export function DashboardClient({
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* CỘT TRÁI (7 cột): Hero Doanh thu + 2 Thẻ KPI + Ca chụp hôm nay & sắp tới + Hạn giao ảnh & Hậu kỳ */}
         <div className="space-y-5 lg:col-span-7">
-          {/* Thẻ Hero Tổng doanh thu tháng */}
+          {/* Thẻ Hero Tổng doanh thu tháng (#0297DE + #FFFFFF) */}
           <Link href="/finance" className="block group">
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-blue-600 to-blue-700 p-6 text-white shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md sm:p-7">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/10 blur-xl" />
+            <div className="relative overflow-hidden rounded-2xl bg-[#0297DE] p-6 text-white shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md sm:p-7">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-xl" />
 
               <div className="relative flex items-start justify-between gap-4">
                 <div className="space-y-1.5">
-                  <p className="text-sm font-medium text-white/85">
+                  <p className="text-sm font-medium text-white/90">
                     Tổng doanh thu tháng {currentMonthLabel}
                   </p>
                   <p className="text-3xl font-extrabold tracking-tight tabular-nums text-white sm:text-4xl">
@@ -108,12 +108,12 @@ export function DashboardClient({
                   </p>
                 </div>
 
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white backdrop-blur-xs">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-[#0297DE] shadow-2xs">
                   <Wallet className="h-6 w-6" />
                 </div>
               </div>
 
-              <div className="relative mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-white/20 pt-3.5 text-xs text-white/85 tabular-nums">
+              <div className="relative mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-white/25 pt-3.5 text-xs text-white/90 tabular-nums">
                 <span>
                   Thực thu tháng:{" "}
                   <strong className="font-semibold text-white">
@@ -139,7 +139,7 @@ export function DashboardClient({
           {/* 2 Thẻ KPI: Lịch chụp hôm nay & Hạn giao ảnh hôm nay */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Link href="/bookings/schedule" className="block group">
-              <Card className="h-full rounded-xl border-border bg-card transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40">
+              <Card className="h-full rounded-xl border-border bg-white transition-all group-hover:-translate-y-0.5 group-hover:border-[#0297DE]">
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -150,7 +150,7 @@ export function DashboardClient({
                         {todaySessionsCount}
                       </p>
                     </div>
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-[#0297DE]">
                       <CalendarCheck2 className="h-5 w-5" />
                     </div>
                   </div>
@@ -160,7 +160,7 @@ export function DashboardClient({
                         ? `${todaySessionsCount} ca chụp diễn ra trong ngày`
                         : "Không có lịch chụp hôm nay"}
                     </span>
-                    <span className="font-semibold text-primary group-hover:translate-x-0.5 transition-transform">
+                    <span className="font-semibold text-[#0297DE] group-hover:translate-x-0.5 transition-transform">
                       Xem lịch →
                     </span>
                   </p>
@@ -169,7 +169,7 @@ export function DashboardClient({
             </Link>
 
             <Link href="/albums" className="block group">
-              <Card className="h-full rounded-xl border-border bg-card transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40">
+              <Card className="h-full rounded-xl border-border bg-white transition-all group-hover:-translate-y-0.5 group-hover:border-[#0297DE]">
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -180,13 +180,13 @@ export function DashboardClient({
                         {albumsDueTodayCount}
                       </p>
                     </div>
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-[#0297DE]">
                       <Images className="h-5 w-5" />
                     </div>
                   </div>
                   <p className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                     <span>Đang xử lý hậu kỳ: {albumsWaitingCount} album</span>
-                    <span className="font-semibold text-primary group-hover:translate-x-0.5 transition-transform">
+                    <span className="font-semibold text-[#0297DE] group-hover:translate-x-0.5 transition-transform">
                       Mở album →
                     </span>
                   </p>
@@ -196,22 +196,22 @@ export function DashboardClient({
           </div>
 
           {/* Ca chụp hôm nay & sắp tới */}
-          <Card className="rounded-xl border-border bg-card">
+          <Card className="rounded-xl border-border bg-white">
             <CardHeader className="flex flex-row items-center justify-between p-5 pb-3">
               <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
-                <CalendarClock className="h-4 w-4 text-primary" />
+                <CalendarClock className="h-4 w-4 text-[#0297DE]" />
                 <span>Ca chụp hôm nay & sắp tới</span>
               </CardTitle>
               <Link
                 href="/bookings/schedule"
-                className="text-xs font-semibold text-primary hover:underline"
+                className="text-xs font-semibold text-[#0297DE] hover:underline"
               >
                 Xem tất cả
               </Link>
             </CardHeader>
             <CardContent className="p-5 pt-1">
               {upcomingSessions.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border bg-muted/50 py-10 text-center text-xs text-muted-foreground">
+                <div className="rounded-lg border border-dashed border-border bg-muted py-10 text-center text-xs text-muted-foreground">
                   Chưa có ca chụp nào sắp tới.
                 </div>
               ) : (
@@ -223,20 +223,20 @@ export function DashboardClient({
                         key={s.id}
                         href={`/bookings/${s.bookingId}`}
                         className={cn(
-                          "flex flex-col gap-1.5 rounded-lg border p-3.5 transition-colors hover:border-primary/40 sm:flex-row sm:items-center sm:justify-between",
+                          "flex flex-col gap-1.5 rounded-lg border p-3.5 transition-colors hover:border-[#0297DE] sm:flex-row sm:items-center sm:justify-between",
                           isToday
-                            ? "border-primary/30 bg-accent/60"
-                            : "border-border bg-muted/30 hover:bg-muted/60"
+                            ? "border-[#0297DE]/40 bg-accent"
+                            : "border-border bg-muted/60 hover:bg-accent/50"
                         )}
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             {isToday && (
-                              <Badge className="rounded-md bg-primary px-2 py-0 text-[10px] text-primary-foreground">
+                              <Badge className="rounded-md bg-[#0297DE] px-2 py-0 text-[10px] text-white">
                                 Hôm nay
                               </Badge>
                             )}
-                            <span className="font-semibold text-accent-foreground tabular-nums">
+                            <span className="font-semibold text-[#0297DE] tabular-nums">
                               {formatDateVN(s.startIso)} • {formatTimeVN(s.startIso)} –{" "}
                               {formatTimeVN(s.endIso)}
                             </span>
@@ -250,14 +250,14 @@ export function DashboardClient({
                             <span>Khách: {s.clientName}</span>
                             {s.location && (
                               <span className="flex items-center gap-1 truncate">
-                                <MapPin className="h-3 w-3 shrink-0 text-primary" />
+                                <MapPin className="h-3 w-3 shrink-0 text-[#0297DE]" />
                                 <span className="truncate">{s.location}</span>
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#0297DE]">
                           Chi tiết
                           <ArrowRight className="h-3.5 w-3.5" />
                         </span>
@@ -270,22 +270,22 @@ export function DashboardClient({
           </Card>
 
           {/* Hạn giao ảnh & Hậu kỳ (đặt ngay dưới Ca chụp hôm nay & sắp tới) */}
-          <Card className="rounded-xl border-border bg-card">
+          <Card className="rounded-xl border-border bg-white">
             <CardHeader className="flex flex-row items-center justify-between p-5 pb-3">
               <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
-                <Images className="h-4 w-4 text-primary" />
+                <Images className="h-4 w-4 text-[#0297DE]" />
                 <span>Hạn giao ảnh & Hậu kỳ</span>
               </CardTitle>
               <Link
                 href="/albums"
-                className="text-xs font-semibold text-primary hover:underline"
+                className="text-xs font-semibold text-[#0297DE] hover:underline"
               >
                 Quản lý album
               </Link>
             </CardHeader>
             <CardContent className="p-5 pt-1">
               {dueAlbums.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border bg-muted/50 py-8 text-center text-xs text-muted-foreground">
+                <div className="rounded-lg border border-dashed border-border bg-muted py-8 text-center text-xs text-muted-foreground">
                   Tất cả album đã được bàn giao đúng hạn.
                 </div>
               ) : (
@@ -295,12 +295,12 @@ export function DashboardClient({
                       key={al.id}
                       href="/albums"
                       className={cn(
-                        "flex items-center justify-between gap-3 rounded-lg border p-3.5 text-xs transition-colors hover:border-primary/40",
+                        "flex items-center justify-between gap-3 rounded-lg border p-3.5 text-xs transition-colors hover:border-[#0297DE]",
                         al.isDueToday
-                          ? "border-primary/30 bg-accent/60"
+                          ? "border-[#0297DE]/40 bg-accent"
                           : al.isOverdue
                           ? "border-amber-300 bg-amber-50/70"
-                          : "border-border bg-muted/30 hover:bg-muted/60"
+                          : "border-border bg-muted/60 hover:bg-accent/50"
                       )}
                     >
                       <div className="min-w-0 space-y-0.5">
@@ -315,9 +315,9 @@ export function DashboardClient({
                         variant="outline"
                         className={cn(
                           "shrink-0 text-[11px]",
-                          al.isDueToday && "border-primary bg-primary text-primary-foreground",
+                          al.isDueToday && "border-[#0297DE] bg-[#0297DE] text-white",
                           al.isOverdue && "border-amber-400 bg-amber-100 text-amber-900",
-                          !al.isDueToday && !al.isOverdue && "border-border bg-card text-foreground"
+                          !al.isDueToday && !al.isOverdue && "border-border bg-white text-[#0297DE]"
                         )}
                       >
                         {al.isDueToday
@@ -337,7 +337,7 @@ export function DashboardClient({
         {/* CỘT PHẢI (5 cột): Lịch tháng tương tác + Trạng thái vận hành */}
         <div className="space-y-5 lg:col-span-5">
           {/* Lịch tháng tương tác */}
-          <Card className="rounded-xl border-border bg-card">
+          <Card className="rounded-xl border-border bg-white">
             <CardContent className="p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div>
@@ -354,7 +354,7 @@ export function DashboardClient({
                     type="button"
                     onClick={() => setCalendarMonth((m) => shiftYearMonth(m, -1))}
                     aria-label="Tháng trước"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -364,7 +364,7 @@ export function DashboardClient({
                       setCalendarMonth(todayKey.slice(0, 7));
                       setSelectedDayKey(todayKey);
                     }}
-                    className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
+                    className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
                   >
                     Hôm nay
                   </button>
@@ -372,7 +372,7 @@ export function DashboardClient({
                     type="button"
                     onClick={() => setCalendarMonth((m) => shiftYearMonth(m, 1))}
                     aria-label="Tháng sau"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -385,7 +385,7 @@ export function DashboardClient({
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 border-l border-border/70">
+              <div className="grid grid-cols-7 border-l border-border">
                 {monthCells.map((cell) => {
                   const info = calendarDays[cell.dateKey];
                   const hasSessions = (info?.sessions.length ?? 0) > 0;
@@ -398,16 +398,16 @@ export function DashboardClient({
                       type="button"
                       onClick={() => setSelectedDayKey(cell.dateKey)}
                       className={cn(
-                        "flex h-11 flex-col items-center justify-center border-b border-r border-border/70 text-xs transition-colors cursor-pointer",
-                        !cell.inCurrentMonth && "bg-muted/40 text-muted-foreground/40",
-                        cell.inCurrentMonth && "text-foreground hover:bg-muted/70",
-                        isSelected && "bg-accent ring-1 ring-inset ring-primary"
+                        "flex h-11 flex-col items-center justify-center border-b border-r border-border text-xs transition-colors cursor-pointer",
+                        !cell.inCurrentMonth && "bg-muted/60 text-muted-foreground/40",
+                        cell.inCurrentMonth && "bg-white text-foreground hover:bg-accent/70",
+                        isSelected && "bg-accent ring-1 ring-inset ring-[#0297DE]"
                       )}
                     >
                       <span
                         className={cn(
                           "flex h-6 w-6 items-center justify-center rounded-full font-semibold tabular-nums",
-                          cell.isToday && "bg-primary text-primary-foreground shadow-2xs"
+                          cell.isToday && "bg-[#0297DE] text-white shadow-2xs"
                         )}
                       >
                         {cell.dayNumber}
@@ -415,13 +415,13 @@ export function DashboardClient({
                       <div className="mt-0.5 flex h-1.5 items-center gap-1">
                         {hasSessions && (
                           <span
-                            className="h-1.5 w-1.5 rounded-full bg-primary"
+                            className="h-1.5 w-1.5 rounded-full bg-[#0297DE]"
                             title="Có lịch chụp"
                           />
                         )}
                         {hasDue && (
                           <span
-                            className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                            className="h-1.5 w-1.5 rounded-full bg-[#38b2ec]"
                             title="Hạn giao ảnh"
                           />
                         )}
@@ -435,11 +435,11 @@ export function DashboardClient({
               <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                 <div className="flex items-center gap-3">
                   <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-primary" />
+                    <span className="h-2 w-2 rounded-full bg-[#0297DE]" />
                     Lịch chụp
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-amber-500" />
+                    <span className="h-2 w-2 rounded-full bg-[#38b2ec]" />
                     Hạn giao ảnh
                   </span>
                 </div>
@@ -448,7 +448,7 @@ export function DashboardClient({
                 </span>
               </div>
 
-              <div className="mt-2.5 rounded-lg bg-muted/60 p-3 text-xs">
+              <div className="mt-2.5 rounded-lg bg-muted p-3 text-xs">
                 {!selectedDayData ||
                 (selectedDayData.sessions.length === 0 &&
                   selectedDayData.dueAlbums.length === 0) ? (
@@ -461,12 +461,12 @@ export function DashboardClient({
                       <Link
                         key={s.id}
                         href={`/bookings/${s.bookingId}`}
-                        className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-2.5 py-1.5 font-medium text-foreground hover:border-primary/40 hover:text-primary"
+                        className="flex items-center justify-between gap-2 rounded-md border border-border bg-white px-2.5 py-1.5 font-medium text-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
                       >
                         <span className="truncate">
                           📷 {formatTimeVN(s.startIso)} • {s.title} ({s.clientName})
                         </span>
-                        <span className="shrink-0 font-mono text-[11px] text-primary">
+                        <span className="shrink-0 font-mono text-[11px] text-[#0297DE]">
                           {s.shortCode}
                         </span>
                       </Link>
@@ -475,7 +475,7 @@ export function DashboardClient({
                       <Link
                         key={al.id}
                         href="/albums"
-                        className="flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 font-medium text-amber-950 hover:bg-amber-100/80"
+                        className="flex items-center justify-between gap-2 rounded-md border border-[#0297DE]/30 bg-accent px-2.5 py-1.5 font-medium text-[#0277b3] hover:bg-accent/80"
                       >
                         <span className="truncate">🖼️ Hạn giao: {al.title}</span>
                         <span className="shrink-0 text-[11px] font-semibold underline">Mở</span>
@@ -487,11 +487,11 @@ export function DashboardClient({
             </CardContent>
           </Card>
 
-          {/* Thẻ Trạng thái vận hành / Cần lưu ý */}
+          {/* Thẻ Trạng thái vận hành / Cần lưu ý (#0297DE + #FFFFFF) */}
           {actionItems.length > 0 ? (
-            <div className="rounded-xl bg-slate-900 p-5 text-white shadow-sm">
-              <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/90">
-                <BellRing className="h-4 w-4 text-blue-400" />
+            <div className="rounded-xl bg-[#0297DE] p-5 text-white shadow-sm">
+              <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white">
+                <BellRing className="h-4 w-4 text-white" />
                 <span>Cần lưu ý ({actionItems.length})</span>
               </div>
               <div className="space-y-2">
@@ -499,13 +499,13 @@ export function DashboardClient({
                   <Link
                     key={item.id}
                     href={item.href}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs transition-colors hover:bg-white/15"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-white/15 px-3 py-2 text-xs transition-colors hover:bg-white/25"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-white">{item.title}</p>
-                      <p className="truncate text-slate-300">{item.detail}</p>
+                      <p className="truncate text-white/90">{item.detail}</p>
                     </div>
-                    <span className="shrink-0 rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-white">
+                    <span className="shrink-0 rounded-md bg-white px-2.5 py-1 text-[11px] font-bold text-[#0297DE]">
                       {item.ctaLabel}
                     </span>
                   </Link>
@@ -513,15 +513,15 @@ export function DashboardClient({
               </div>
             </div>
           ) : (
-            <div className="rounded-xl bg-slate-900 p-5 text-white shadow-sm">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-400">
-                <Sparkles className="h-4 w-4" />
+            <div className="rounded-xl bg-[#0297DE] p-5 text-white shadow-sm">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white">
+                <Sparkles className="h-4 w-4 text-white" />
                 <span>Trạng thái vận hành</span>
               </div>
               <p className="mt-1.5 text-base font-bold text-white">
                 Mọi lịch chụp & công nợ đều ổn định
               </p>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-xs text-white/90">
                 Không có album quá hạn hay công nợ tồn đọng cần xử lý gấp.
               </p>
             </div>

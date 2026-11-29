@@ -7,6 +7,7 @@ import type { BookingDocumentRow, DocumentSnapshot } from "@/features/documents/
 import { formatVND } from "@/lib/money";
 import { formatDateVN, formatTimeVN } from "@/lib/date";
 import { Button } from "@/components/ui/button";
+import { vi } from "@/i18n/vi";
 
 export function BookingDocumentModal({
   document,
@@ -43,7 +44,7 @@ export function BookingDocumentModal({
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3 print:hidden">
           <span className="text-sm font-semibold text-muted-foreground">
-            Phiếu xác nhận dịch vụ • {activeSnap.client?.name}
+            {vi.documents.modal.headerTitle(activeSnap.client?.name ?? "")}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -52,21 +53,21 @@ export function BookingDocumentModal({
               variant="outline"
               disabled={isPending}
               onClick={onSync}
-              title="Cập nhật lại số liệu mới nhất từ lịch hẹn"
+              title={vi.documents.syncTitle}
             >
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`} />
-              Đồng bộ mới nhất
+              {vi.documents.modal.syncLatestBtn}
             </Button>
             <Button type="button" size="sm" onClick={() => window.print()}>
               <Printer className="mr-1.5 h-4 w-4" />
-              In / Lưu PDF
+              {vi.documents.modal.printBtn}
             </Button>
             <Button
               type="button"
               size="icon"
               variant="ghost"
               onClick={onClose}
-              aria-label="Đóng phiếu xác nhận"
+              aria-label={vi.documents.modal.closeAria}
             >
               <X className="h-4 w-4" />
             </Button>
@@ -86,24 +87,24 @@ export function BookingDocumentModal({
               )}
             </div>
             <div className="text-right">
-              <p className="text-base font-bold text-primary">PHIẾU XÁC NHẬN DỊCH VỤ</p>
+              <p className="text-base font-bold text-primary">{vi.documents.modal.docHeading}</p>
               <p className="font-mono text-xs text-muted-foreground">
-                Mã phiếu: {document.code}
+                {vi.documents.modal.docCodePrefix} {document.code}
               </p>
               <p className="text-xs text-muted-foreground">
-                Ngày xuất: {formatDateVN(document.synced_at)}
+                {vi.documents.modal.docDatePrefix} {formatDateVN(document.synced_at)}
               </p>
             </div>
           </div>
 
           <div className="grid gap-3 rounded-lg bg-muted/50 p-3.5 sm:grid-cols-2">
             <div>
-              <p className="text-xs text-muted-foreground">Khách hàng</p>
+              <p className="text-xs text-muted-foreground">{vi.documents.modal.clientHeading}</p>
               <p className="font-semibold">{activeSnap.client.name}</p>
-              <p className="text-xs">{activeSnap.client.phone || "Chưa có SĐT"}</p>
+              <p className="text-xs">{activeSnap.client.phone || vi.documents.modal.noPhone}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Buổi chụp</p>
+              <p className="text-xs text-muted-foreground">{vi.documents.modal.bookingHeading}</p>
               <p className="font-semibold">
                 {activeSnap.booking.shortCode} — {activeSnap.booking.title}
               </p>
@@ -112,10 +113,10 @@ export function BookingDocumentModal({
 
           <div>
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              1. Thời gian & Địa điểm chụp
+              {vi.documents.modal.section1Title}
             </h3>
             {activeSnap.sessions.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Chưa ấn định khung giờ cụ thể.</p>
+              <p className="text-xs text-muted-foreground">{vi.documents.modal.noSessions}</p>
             ) : (
               <div className="space-y-1.5">
                 {activeSnap.sessions.map((s, idx) => (
@@ -124,7 +125,7 @@ export function BookingDocumentModal({
                       {formatDateVN(s.startIso)} ({formatTimeVN(s.startIso)} –{" "}
                       {formatTimeVN(s.endIso)})
                     </span>
-                    {s.location ? ` • Địa điểm: ${s.location}` : ""}
+                    {s.location ? `${vi.documents.modal.locationPrefix} ${s.location}` : ""}
                   </div>
                 ))}
               </div>
@@ -133,12 +134,12 @@ export function BookingDocumentModal({
 
           <div>
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              2. Hạng mục dịch vụ & Chi phí
+              {vi.documents.modal.section2Title}
             </h3>
             <div className="divide-y rounded-lg border">
               {activeSnap.items.length === 0 ? (
                 <div className="px-3 py-2 text-xs text-muted-foreground">
-                  Chưa có hạng mục dịch vụ chi tiết.
+                  {vi.documents.modal.noItems}
                 </div>
               ) : (
                 activeSnap.items.map((it, idx) => (
@@ -149,15 +150,15 @@ export function BookingDocumentModal({
                 ))
               )}
               <div className="flex items-center justify-between bg-muted/40 px-3 py-2 font-bold">
-                <span>Tổng cộng</span>
+                <span>{vi.documents.modal.totalLabel}</span>
                 <span>{formatVND(activeSnap.financials.total)}</span>
               </div>
               <div className="flex items-center justify-between px-3 py-2 text-emerald-700">
-                <span>Đã thanh toán / Cọc</span>
+                <span>{vi.documents.modal.paidLabel}</span>
                 <span className="font-semibold">{formatVND(activeSnap.financials.paid)}</span>
               </div>
               <div className="flex items-center justify-between px-3 py-2 font-bold text-primary">
-                <span>Số tiền còn lại</span>
+                <span>{vi.documents.modal.remainingLabel}</span>
                 <span>{formatVND(activeSnap.financials.remaining)}</span>
               </div>
             </div>
@@ -166,7 +167,7 @@ export function BookingDocumentModal({
           {activeSnap.booking.note && (
             <div>
               <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                3. Ghi chú buổi chụp
+                {vi.documents.modal.section3Title}
               </h3>
               <p className="rounded-md border bg-muted/30 p-2.5 text-xs">
                 {activeSnap.booking.note}

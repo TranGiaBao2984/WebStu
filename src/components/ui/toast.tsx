@@ -9,6 +9,7 @@ import {
 } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { vi } from "@/i18n/vi";
 
 type ToastVariant = "success" | "error" | "info";
 
@@ -95,7 +96,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => removeToast(item.id)}
-              aria-label="Đóng thông báo"
+              aria-label={vi.ui.closeToastAria}
               className="text-current/60 hover:text-current cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

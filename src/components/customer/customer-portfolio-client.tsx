@@ -9,6 +9,7 @@ import {
   type MainGroup,
   type PortfolioPhoto,
 } from "@/features/portfolio/types";
+import { vi } from "@/i18n/vi";
 
 function AlbumCard({
   album,
@@ -83,7 +84,9 @@ function AlbumCard({
 
         <div className="absolute inset-0 z-10 bg-linear-to-t from-[#171410]/90 via-[#171410]/20 to-transparent opacity-90 group-hover:opacity-95 transition-opacity flex flex-col justify-end p-4 sm:p-6">
           <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-[#a39e93] mb-1">
-            {isHovered ? "Đang xem trước • Nhấn để mở" : `${album.count} tác phẩm`}
+            {isHovered
+              ? vi.customerPage.portfolio.previewHint
+              : vi.customerPage.portfolio.workCount(album.count)}
           </span>
           <div className="flex items-center justify-between gap-3">
             <h3 className="[font-family:var(--font-customer-serif),serif] text-xl sm:text-2xl font-medium tracking-normal text-[#F7F3E4] line-clamp-2">
@@ -124,13 +127,13 @@ function GroupSection({
           </h2>
         </div>
         <span className="text-[11px] sm:text-xs uppercase tracking-widest text-[#a39e93]">
-          {albums.length} Album
+          {vi.customerPage.portfolio.albumCount(albums.length)}
         </span>
       </div>
 
       {albums.length === 0 ? (
         <p className="text-sm text-[#a39e93] py-8 sm:py-10">
-          Chưa có album nào trong mục {title}.
+          {vi.customerPage.portfolio.emptyGroup(title)}
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
@@ -183,7 +186,7 @@ export function CustomerPortfolioClient({
                 : "text-[#a39e93] border-transparent hover:text-[#F7F3E4]"
             }`}
           >
-            Tất cả
+            {vi.customerPage.portfolio.tabAll}
           </button>
           <button
             onClick={() => setActiveTab("Concept")}
@@ -193,7 +196,7 @@ export function CustomerPortfolioClient({
                 : "text-[#a39e93] border-transparent hover:text-[#F7F3E4]"
             }`}
           >
-            Concepts
+            {vi.customerPage.portfolio.tabConcepts}
           </button>
           <button
             onClick={() => setActiveTab("Ngoại cảnh")}
@@ -203,7 +206,7 @@ export function CustomerPortfolioClient({
                 : "text-[#a39e93] border-transparent hover:text-[#F7F3E4]"
             }`}
           >
-            Ngoại cảnh
+            {vi.customerPage.portfolio.tabOutdoor}
           </button>
         </nav>
       </header>
@@ -219,7 +222,7 @@ export function CustomerPortfolioClient({
           <GroupSection
             id="concepts-section"
             subtitle="01 / Studio & Creative"
-            title="Concepts"
+            title={vi.customerPage.portfolio.tabConcepts}
             albums={conceptAlbums}
             prioritizeFirstRow
           />
@@ -229,7 +232,7 @@ export function CustomerPortfolioClient({
           <GroupSection
             id="outdoor-section"
             subtitle="02 / Natural Light & Outdoor"
-            title="Ngoại cảnh"
+            title={vi.customerPage.portfolio.tabOutdoor}
             albums={outdoorAlbums}
             prioritizeFirstRow={activeTab === "Ngoại cảnh"}
           />

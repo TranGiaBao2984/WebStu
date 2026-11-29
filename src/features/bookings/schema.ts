@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateKeySchema, timeKeySchema, uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 
 export const BOOKING_STATUSES = [
   "pending",
@@ -16,11 +17,11 @@ export const BOOKING_STATUSES = [
 export type BookingStatusValue = (typeof BOOKING_STATUSES)[number];
 
 export const bookingStatusSchema = z.enum(BOOKING_STATUSES, {
-  message: "Trạng thái lịch hẹn không hợp lệ.",
+  message: vi.bookings.validation.invalidStatus,
 });
 
 export const updateBookingInfoSchema = z.object({
-  title: z.string().trim().min(1, "Vui lòng nhập tên buổi chụp").max(160),
+  title: z.string().trim().min(1, vi.bookings.validation.titleRequired).max(160),
   note: z.string().trim().max(1000).optional().or(z.literal("")),
 });
 
@@ -31,7 +32,7 @@ export const createBookingSchema = z
     new_client_name: z.string().trim().max(120).optional().or(z.literal("")),
     new_client_phone: z.string().trim().max(25).optional().or(z.literal("")),
     new_client_source: z.string().trim().max(80).optional().or(z.literal("")),
-    title: z.string().trim().min(1, "Vui lòng nhập tên buổi chụp").max(160),
+    title: z.string().trim().min(1, vi.bookings.validation.titleRequired).max(160),
     note: z.string().trim().max(1000).optional().or(z.literal("")),
     package_id: z.string().optional().or(z.literal("")),
     custom_item_name: z.string().trim().max(150).optional().or(z.literal("")),
@@ -50,13 +51,13 @@ export const createBookingSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["client_id"],
-          message: "Vui lòng chọn khách hàng",
+          message: vi.bookings.validation.selectClient,
         });
       } else if (!uuidSchema.safeParse(val.client_id).success) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["client_id"],
-          message: "Khách hàng được chọn không hợp lệ",
+          message: vi.bookings.validation.invalidClient,
         });
       }
     }
@@ -64,35 +65,35 @@ export const createBookingSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["new_client_name"],
-        message: "Vui lòng nhập tên khách hàng mới",
+        message: vi.bookings.validation.newClientNameRequired,
       });
     }
     if (val.package_id && !uuidSchema.safeParse(val.package_id).success) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["package_id"],
-        message: "Gói dịch vụ không hợp lệ",
+        message: vi.bookings.validation.invalidPackage,
       });
     }
     if (val.session_date && !dateKeySchema.safeParse(val.session_date).success) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["session_date"],
-        message: "Ngày chụp không hợp lệ",
+        message: vi.bookings.validation.invalidSessionDate,
       });
     }
     if (val.start_time && !timeKeySchema.safeParse(val.start_time).success) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["start_time"],
-        message: "Giờ bắt đầu không hợp lệ",
+        message: vi.bookings.validation.invalidStartTime,
       });
     }
     if (val.end_time && !timeKeySchema.safeParse(val.end_time).success) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["end_time"],
-        message: "Giờ kết thúc không hợp lệ",
+        message: vi.bookings.validation.invalidEndTime,
       });
     }
     if (val.session_date && val.start_time && val.end_time) {
@@ -100,7 +101,7 @@ export const createBookingSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["end_time"],
-          message: "Giờ kết thúc phải sau giờ bắt đầu",
+          message: vi.bookings.detail.endBeforeStartError,
         });
       }
     }
@@ -110,10 +111,10 @@ export const bookingItemSchema = z
   .object({
     kind: z.enum(["package", "custom", "surcharge"]),
     package_id: z.string().optional().or(z.literal("")),
-    name: z.string().trim().min(1, "Vui lòng nhập tên hạng mục").max(150),
+    name: z.string().trim().min(1, vi.bookings.validation.itemNameRequired).max(150),
     amount: z
       .number()
-      .int("Số tiền phải là số nguyên VND")
+      .int(vi.bookings.validation.amountInt)
       .min(-10_000_000_000)
       .max(10_000_000_000),
   })
@@ -122,7 +123,7 @@ export const bookingItemSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["package_id"],
-        message: "Gói dịch vụ không hợp lệ",
+        message: vi.bookings.validation.invalidPackage,
       });
     }
   });
@@ -136,7 +137,7 @@ export const bookingSessionSchema = z
     crew_note: z.string().trim().max(200).optional().or(z.literal("")),
   })
   .refine((v) => v.end_time > v.start_time, {
-    message: "Giờ kết thúc phải sau giờ bắt đầu",
+    message: vi.bookings.detail.endBeforeStartError,
     path: ["end_time"],
   });
 
@@ -144,8 +145,8 @@ export const paymentSchema = z.object({
   kind: z.enum(["deposit", "balance", "refund"]),
   amount: z
     .number()
-    .int("Số tiền phải là số nguyên VND")
-    .positive("Số tiền phải lớn hơn 0")
+    .int(vi.bookings.validation.amountInt)
+    .positive(vi.bookings.validation.amountPositive)
     .max(10_000_000_000),
   paid_at: z.string().optional().or(z.literal("")),
   method: z.string().trim().max(60).optional().or(z.literal("")),

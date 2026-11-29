@@ -1,3 +1,5 @@
+import { vi } from "@/i18n/vi";
+
 export interface PostgrestLikeError {
   code?: string;
   message?: string;
@@ -18,7 +20,7 @@ export function mapDbError(
   overrides?: DbErrorOverrides
 ): string {
   if (!error) {
-    return overrides?.fallback ?? "Đã xảy ra lỗi không xác định. Vui lòng thử lại.";
+    return overrides?.fallback ?? vi.errors.db.unknown;
   }
 
   console.error("[DB_ERROR]", {
@@ -29,27 +31,27 @@ export function mapDbError(
 
   switch (error.code) {
     case "23505":
-      return overrides?.uniqueViolation ?? "Dữ liệu đã tồn tại hoặc bị trùng lặp.";
+      return overrides?.uniqueViolation ?? vi.errors.db.unique;
     case "23503":
       return (
         overrides?.foreignKeyViolation ??
-        "Dữ liệu đang được liên kết ở mục khác hoặc tham chiếu không tồn tại."
+        vi.errors.db.foreignKey
       );
     case "23P01":
       return (
         overrides?.exclusionViolation ??
-        "Khung giờ này bị trùng với một ca chụp khác. Vui lòng chọn khung giờ khác."
+        vi.errors.db.exclusion
       );
     case "23514":
-      return "Dữ liệu không thỏa mãn điều kiện ràng buộc của hệ thống.";
+      return vi.errors.db.check;
     case "22P02":
-      return "Định dạng dữ liệu gửi lên không hợp lệ.";
+      return vi.errors.db.invalidFormat;
     case "42501":
     case "PGRST301":
-      return "Bạn không có quyền thực hiện thao tác này.";
+      return vi.errors.db.forbidden;
     case "PGRST116":
-      return overrides?.notFound ?? "Không tìm thấy dữ liệu yêu cầu.";
+      return overrides?.notFound ?? vi.errors.db.notFound;
     default:
-      return overrides?.fallback ?? "Không thể lưu thay đổi lúc này. Vui lòng thử lại sau.";
+      return overrides?.fallback ?? vi.errors.db.fallback;
   }
 }

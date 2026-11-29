@@ -31,16 +31,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { vi } from "@/i18n/vi";
 
-const ALBUM_STATUS_LABELS: Record<AlbumStatusValue, string> = {
-  draft: "Bản nháp",
-  awaiting_client: "Chờ khách chọn",
-  client_selecting: "Khách đang chọn",
-  client_done: "Khách đã chốt ảnh",
-  retouching: "Đang retouch",
-  ready: "Đã xong ảnh chỉnh",
-  delivered: "Đã bàn giao",
-};
+const ALBUM_STATUS_LABELS: Record<AlbumStatusValue, string> = vi.albums.statuses;
 
 const ALBUM_STATUS_OPTIONS: AlbumStatusValue[] = [
   "draft",
@@ -139,7 +132,7 @@ export function AlbumsClient({
         setTitle("");
         setSourceRef("");
         setDueDate("");
-        toast.success("Đã tạo Album và sinh link chọn ảnh cho khách.");
+        toast.success(vi.albums.manage.createdToast);
         router.refresh();
       }
     });
@@ -150,59 +143,61 @@ export function AlbumsClient({
     const url = `${window.location.origin}/album/${album.share_token}`;
     await navigator.clipboard.writeText(url);
     setCopiedId(album.id);
-    toast.success("Đã sao chép đường dẫn chọn ảnh cho khách.");
+    toast.success(vi.albums.manage.copiedLinkToast);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   const copyZaloTemplate = async (album: AlbumWithBooking) => {
     if (!album.share_token) return;
     const url = `${window.location.origin}/album/${album.share_token}`;
-    const greeting = album.clientName ? `Chào ${album.clientName},` : "Chào bạn,";
+    const greeting = album.clientName
+      ? vi.albums.manage.copyGreetingNamed(album.clientName)
+      : vi.albums.manage.copyGreetingGeneric;
     const details: string[] = [];
     if (album.max_selectable) {
-      details.push(`• Số lượng ảnh chọn retouch: tối đa ${album.max_selectable} ảnh`);
+      details.push(vi.albums.manage.copyMaxLine(album.max_selectable));
     }
     if (album.due_date) {
-      details.push(`• Hạn gửi chọn ảnh: ${formatDateVN(album.due_date)}`);
+      details.push(vi.albums.manage.copyDueLine(formatDateVN(album.due_date)));
     }
 
     const message = [
-      `${greeting} Studio gửi bạn link chọn ảnh retouch cho bộ "${album.title}" nhé:`,
-      `👉 Link chọn ảnh: ${url}`,
+      vi.albums.manage.copyIntroLine(greeting, album.title),
+      vi.albums.manage.copyLinkLine(url),
       ...details,
-      `Bạn mở link trên, bấm "Mở Google Drive" để xem ảnh gốc rồi nhập mã số ảnh bạn ưng ý giúp Studio nha!`,
+      vi.albums.manage.copyInstructionLine,
     ].join("\n");
 
     await navigator.clipboard.writeText(message);
     setCopiedMsgId(album.id);
-    toast.success("Đã chép mẫu tin nhắn gửi khách (Zalo/Messenger).");
+    toast.success(vi.albums.manage.copiedMessageToast);
     setTimeout(() => setCopiedMsgId(null), 2000);
   };
 
   const copySelectedCodes = async (codes: string[]) => {
     await navigator.clipboard.writeText(codes.join(", "));
-    toast.success(`Đã sao chép ${codes.length} mã ảnh vào bộ nhớ tạm.`);
+    toast.success(vi.albums.manage.copiedCodesToast(codes.length));
   };
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Tạo Album gửi khách chọn ảnh</CardTitle>
+          <CardTitle className="text-base">{vi.albums.manage.createCardTitle}</CardTitle>
           <CardDescription>
-            Dán link thư mục Google Drive chứa ảnh gốc để hệ thống tạo đường dẫn riêng cho khách nhập mã ảnh cần retouch (không cần đăng nhập).
+            {vi.albums.manage.createCardDesc}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="relative space-y-1.5">
-                <Label>Gắn với lịch hẹn (tìm tên khách, SĐT hoặc mã lịch)</Label>
+                <Label>{vi.albums.manage.bookingSearchLabel}</Label>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     className="pl-9 pr-8"
-                    placeholder="Gõ tên khách hàng để tìm lịch hẹn..."
+                    placeholder={vi.albums.manage.bookingSearchPlaceholder}
                     value={bookingQuery}
                     onFocus={() => setShowBookingDropdown(true)}
                     onBlur={() => setTimeout(() => setShowBookingDropdown(false), 180)}
@@ -217,7 +212,7 @@ export function AlbumsClient({
                       type="button"
                       onClick={handleClearBooking}
                       className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                      title="Bỏ chọn lịch hẹn"
+                      title={vi.albums.manage.clearBookingTitle}
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -234,11 +229,11 @@ export function AlbumsClient({
                       }}
                       className="flex w-full items-center rounded-md px-2.5 py-2 text-left text-xs text-muted-foreground hover:bg-accent"
                     >
-                      -- Không gắn lịch hẹn --
+                      {vi.albums.manage.noBookingOption}
                     </button>
                     {filteredBookings.length === 0 ? (
                       <div className="px-2.5 py-3 text-center text-xs text-muted-foreground">
-                        Không tìm thấy khách hàng hoặc lịch hẹn phù hợp.
+                        {vi.albums.manage.noBookingMatch}
                       </div>
                     ) : (
                       filteredBookings.map((b) => (
@@ -268,16 +263,16 @@ export function AlbumsClient({
               </div>
 
               <div className="space-y-1.5">
-                <Label>Tên Album hiển thị cho khách *</Label>
+                <Label>{vi.albums.manage.titleLabel}</Label>
                 <Input
-                  placeholder="VD: Album Ảnh Cưới - Minh Anh"
+                  placeholder={vi.albums.manage.titlePlaceholder}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label>Link Google Drive / Kho ảnh gốc *</Label>
+                <Label>{vi.albums.manage.driveLinkLabel}</Label>
                 <Input
                   placeholder="https://drive.google.com/drive/folders/..."
                   value={sourceRef}
@@ -287,17 +282,17 @@ export function AlbumsClient({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Số ảnh tối đa được chọn</Label>
+                  <Label>{vi.albums.manage.maxSelectableLabel}</Label>
                   <Input
                     type="number"
                     min={1}
-                    placeholder="Không giới hạn"
+                    placeholder={vi.albums.manage.maxSelectablePlaceholder}
                     value={maxSelectable}
                     onChange={(e) => setMaxSelectable(e.target.value)}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Hạn chọn ảnh</Label>
+                  <Label>{vi.albums.manage.dueDateLabel}</Label>
                   <Input
                     type="date"
                     value={dueDate}
@@ -309,7 +304,7 @@ export function AlbumsClient({
 
             <Button type="submit" disabled={isPending}>
               <Plus className="mr-1.5 h-4 w-4" />
-              Tạo Album & Lấy link chia sẻ
+              {vi.albums.manage.createBtn}
             </Button>
           </form>
         </CardContent>
@@ -320,7 +315,7 @@ export function AlbumsClient({
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9 pr-8"
-            placeholder="Tìm album theo tên khách hàng, tên album hoặc mã lịch..."
+            placeholder={vi.albums.manage.searchPlaceholder}
             value={albumSearch}
             onChange={(e) => setAlbumSearch(e.target.value)}
           />
@@ -340,7 +335,7 @@ export function AlbumsClient({
           value={albumStatusFilter}
           onChange={(e) => setAlbumStatusFilter(e.target.value)}
         >
-          <option value="all">Tất cả trạng thái ({albums.length})</option>
+          <option value="all">{vi.albums.manage.allStatusesOption(albums.length)}</option>
           {ALBUM_STATUS_OPTIONS.map((st) => (
             <option key={st} value={st}>
               {ALBUM_STATUS_LABELS[st]}
@@ -353,8 +348,8 @@ export function AlbumsClient({
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
             {albums.length === 0
-              ? "Chưa có album nào. Hãy tạo album đầu tiên ở khung phía trên."
-              : "Không tìm thấy album nào khớp với từ khóa tìm kiếm."}
+              ? vi.albums.manage.emptyNoAlbums
+              : vi.albums.manage.emptyNoMatch}
           </CardContent>
         </Card>
       ) : (
@@ -372,12 +367,14 @@ export function AlbumsClient({
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {album.clientName ? `Khách: ${album.clientName} • ` : ""}
-                      Giới hạn:{" "}
+                      {album.clientName ? vi.albums.manage.clientPrefix(album.clientName) : ""}
+                      {vi.albums.manage.limitLabel}{" "}
                       <span className="font-medium text-foreground">
-                        {album.max_selectable ? `${album.max_selectable} ảnh` : "Không giới hạn"}
+                        {album.max_selectable
+                          ? vi.albums.manage.maxPhotosValue(album.max_selectable)
+                          : vi.albums.manage.unlimitedValue}
                       </span>
-                      {album.due_date ? ` • Hạn chọn: ${formatDateVN(album.due_date)}` : ""}
+                      {album.due_date ? vi.albums.manage.dueDatePrefix(formatDateVN(album.due_date)) : ""}
                     </p>
                   </div>
 
@@ -411,7 +408,7 @@ export function AlbumsClient({
                       className="inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium hover:bg-accent"
                     >
                       <FolderOpen className="h-3.5 w-3.5" />
-                      Drive gốc
+                      {vi.albums.manage.driveOriginalBtn}
                     </a>
 
                     {album.share_token && (
@@ -425,12 +422,12 @@ export function AlbumsClient({
                           {copiedId === album.id ? (
                             <>
                               <Check className="mr-1 h-3.5 w-3.5 text-emerald-600" />
-                              Đã chép link
+                              {vi.albums.manage.copiedLinkBtn}
                             </>
                           ) : (
                             <>
                               <Copy className="mr-1 h-3.5 w-3.5" />
-                              Copy link khách
+                              {vi.albums.manage.copyLinkBtn}
                             </>
                           )}
                         </Button>
@@ -440,17 +437,17 @@ export function AlbumsClient({
                           size="sm"
                           variant="outline"
                           onClick={() => copyZaloTemplate(album)}
-                          title="Chép sẵn nội dung tin nhắn kèm link để gửi Zalo/Messenger"
+                          title={vi.albums.manage.copyMessageTitle}
                         >
                           {copiedMsgId === album.id ? (
                             <>
                               <Check className="mr-1 h-3.5 w-3.5 text-emerald-600" />
-                              Đã chép mẫu
+                              {vi.albums.manage.copiedMessageBtn}
                             </>
                           ) : (
                             <>
                               <MessageSquareText className="mr-1 h-3.5 w-3.5" />
-                              Chép tin nhắn
+                              {vi.albums.manage.copyMessageBtn}
                             </>
                           )}
                         </Button>
@@ -460,7 +457,7 @@ export function AlbumsClient({
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md border text-muted-foreground hover:bg-accent hover:text-foreground"
-                          title="Mở thử trang khách chọn ảnh"
+                          title={vi.albums.manage.previewTitle}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
@@ -474,10 +471,9 @@ export function AlbumsClient({
                       disabled={isPending}
                       onClick={async () => {
                         const confirmed = await confirm({
-                          title: "Cấp lại link chia sẻ mới",
-                          description:
-                            "Tạo lại link mới sẽ làm vô hiệu hóa link cũ đã gửi cho khách và mở lại trạng thái chờ khách chọn. Tiếp tục?",
-                          confirmText: "Tạo link mới",
+                          title: vi.albums.manage.regenerateTitle,
+                          description: vi.albums.manage.regenerateDesc,
+                          confirmText: vi.albums.manage.regenerateConfirmBtn,
                         });
                         if (!confirmed) return;
                         startTransition(async () => {
@@ -485,12 +481,12 @@ export function AlbumsClient({
                           if (!res.ok) {
                             toast.error(res.message);
                           } else {
-                            toast.success("Đã cấp lại đường dẫn chia sẻ mới.");
+                            toast.success(vi.albums.manage.regeneratedToast);
                             router.refresh();
                           }
                         });
                       }}
-                      title="Cấp lại link chia sẻ mới"
+                      title={vi.albums.manage.regenerateTitle}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                     </Button>
@@ -502,9 +498,9 @@ export function AlbumsClient({
                       disabled={isPending}
                       onClick={async () => {
                         const confirmed = await confirm({
-                          title: "Xóa Album",
-                          description: `Bạn có chắc muốn xóa album "${album.title}"?`,
-                          confirmText: "Xóa Album",
+                          title: vi.albums.manage.deleteTitle,
+                          description: vi.albums.manage.deleteDesc(album.title),
+                          confirmText: vi.albums.manage.deleteConfirmBtn,
                           variant: "destructive",
                         });
                         if (!confirmed) return;
@@ -513,7 +509,7 @@ export function AlbumsClient({
                           if (!res.ok) {
                             toast.error(res.message);
                           } else {
-                            toast.success("Đã xóa Album.");
+                            toast.success(vi.albums.manage.deletedToast);
                             router.refresh();
                           }
                         });
@@ -527,7 +523,7 @@ export function AlbumsClient({
                 <div className="rounded-lg bg-muted/50 p-3 text-sm">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-semibold text-muted-foreground">
-                      Ảnh khách đã chọn ({album.selectedList.length}
+                      {vi.albums.manage.selectedCodesLabel(album.selectedList.length)}
                       {album.max_selectable ? ` / ${album.max_selectable}` : ""})
                     </span>
                     {album.selectedList.length > 0 && (
@@ -539,14 +535,14 @@ export function AlbumsClient({
                         onClick={() => copySelectedCodes(album.selectedList)}
                       >
                         <Copy className="mr-1 h-3 w-3" />
-                        Chép danh sách mã ảnh
+                        {vi.albums.manage.copyCodesBtn}
                       </Button>
                     )}
                   </div>
 
                   {album.selectedList.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      Khách chưa gửi danh sách mã ảnh nào.
+                      {vi.albums.manage.noSelectedCodes}
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
@@ -560,7 +556,7 @@ export function AlbumsClient({
 
                   {album.client_note && (
                     <p className="mt-2.5 border-t pt-2 text-xs text-foreground">
-                      <span className="font-semibold">Ghi chú của khách:</span> {album.client_note}
+                      <span className="font-semibold">{vi.albums.manage.clientNoteLabel}</span> {album.client_note}
                     </p>
                   )}
                 </div>

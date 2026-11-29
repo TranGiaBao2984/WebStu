@@ -1,10 +1,12 @@
+import { vi } from "@/i18n/vi";
+
 const vndFormatter = new Intl.NumberFormat("vi-VN", {
   style: "currency",
   currency: "VND",
   maximumFractionDigits: 0,
 });
 
-export function formatVND(amount: number | bigint | null | undefined, fallback = "Chưa tính được"): string {
+export function formatVND(amount: number | bigint | null | undefined, fallback: string = vi.common.uncalculated): string {
   if (amount === null || amount === undefined) {
     return fallback;
   }

@@ -38,6 +38,7 @@ import type {
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
+import { vi } from "@/i18n/vi";
 
 const GROUP_OPTIONS: MainGroup[] = ["Concept", "Ngoại cảnh"];
 
@@ -279,7 +280,7 @@ export function PortfolioClient({
         setOptimisticOrder({});
         toast.error(res.message);
       } else {
-        toast.success("Đã lưu vị trí mới.");
+        toast.success(vi.portfolio.client.reorderedToast);
         router.refresh();
       }
     });
@@ -320,7 +321,7 @@ export function PortfolioClient({
   const handleBatchUpload = async (fileList: FileList | File[]) => {
     const targetAlbum = activeAlbumName;
     if (!targetAlbum) {
-      toast.error("Vui lòng chọn hoặc nhập tên Album trước khi tải ảnh lên.");
+      toast.error(vi.portfolio.client.albumRequiredToast);
       return;
     }
 
@@ -328,7 +329,7 @@ export function PortfolioClient({
       f.type.startsWith("image/")
     );
     if (imageFiles.length === 0) {
-      toast.error("Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WEBP, AVIF).");
+      toast.error(vi.portfolio.client.invalidFilesToast);
       return;
     }
 
@@ -359,7 +360,7 @@ export function PortfolioClient({
 
       const uploadRes = await uploadPortfolioImageAction(fd);
       if (!uploadRes.ok) {
-        toast.error(`Lỗi khi tải ảnh "${rawFile.name}": ${uploadRes.message}`);
+        toast.error(vi.portfolio.client.uploadFileErrorToast(rawFile.name, uploadRes.message));
         continue;
       }
 
@@ -370,7 +371,7 @@ export function PortfolioClient({
       });
 
       if (!saveRes.ok) {
-        toast.error(`Lỗi khi lưu ảnh "${rawFile.name}": ${saveRes.message}`);
+        toast.error(vi.portfolio.client.saveFileErrorToast(rawFile.name, saveRes.message));
         continue;
       }
 
@@ -379,7 +380,7 @@ export function PortfolioClient({
 
     setUploadProgress(null);
     if (uploadedCount > 0) {
-      toast.success(`Đã tải lên thành công ${uploadedCount}/${imageFiles.length} ảnh.`);
+      toast.success(vi.portfolio.client.uploadedBatchToast(uploadedCount, imageFiles.length));
     }
     if (isCreatingAlbumMode && uploadedCount > 0) {
       setIsCreatingAlbumMode(false);
@@ -424,7 +425,7 @@ export function PortfolioClient({
         toast.error(res.message);
       } else {
         toast.success(
-          normalized ? "Đã lưu link cho Album." : "Đã gỡ link khỏi Album."
+          normalized ? vi.portfolio.client.savedLinkToast : vi.portfolio.client.removedLinkToast
         );
         router.refresh();
       }
@@ -434,11 +435,11 @@ export function PortfolioClient({
   const handleRenameAlbum = async () => {
     if (!resolvedSelectedAlbum) return;
     const nextName = await prompt({
-      title: "Đổi tên Album",
-      description: `Nhập tên mới cho Album trong nhóm "${selectedGroup}":`,
+      title: vi.portfolio.client.renameTitle,
+      description: vi.portfolio.client.renameDesc(selectedGroup),
       defaultValue: resolvedSelectedAlbum,
-      placeholder: "Nhập tên Album...",
-      confirmText: "Lưu tên mới",
+      placeholder: vi.portfolio.client.renamePlaceholder,
+      confirmText: vi.portfolio.client.renameConfirmBtn,
     });
 
     if (
@@ -459,7 +460,7 @@ export function PortfolioClient({
         toast.error(res.message);
       } else {
         setSelectedAlbum(nextName.trim());
-        toast.success("Đã đổi tên Album.");
+        toast.success(vi.portfolio.client.renamedToast);
         router.refresh();
       }
     });
@@ -468,9 +469,9 @@ export function PortfolioClient({
   const handleDeleteAlbum = async () => {
     if (!resolvedSelectedAlbum) return;
     const ok = await confirm({
-      title: "Xóa toàn bộ Album",
-      description: `Xóa toàn bộ Album "${resolvedSelectedAlbum}" cùng tất cả ảnh bên trong? Thao tác này không thể hoàn tác.`,
-      confirmText: "Xóa Album",
+      title: vi.portfolio.client.deleteAlbumTitle,
+      description: vi.portfolio.client.deleteAlbumDesc(resolvedSelectedAlbum),
+      confirmText: vi.portfolio.client.deleteAlbumConfirmBtn,
       variant: "destructive",
     });
     if (!ok) return;
@@ -481,7 +482,7 @@ export function PortfolioClient({
         toast.error(res.message);
       } else {
         setSelectedAlbum("");
-        toast.success("Đã xóa toàn bộ Album.");
+        toast.success(vi.portfolio.client.deletedAlbumToast);
         router.refresh();
       }
     });
@@ -489,9 +490,9 @@ export function PortfolioClient({
 
   const handleDeletePhoto = async (photo: PortfolioPhoto, index: number) => {
     const ok = await confirm({
-      title: "Xóa ảnh khỏi Album",
-      description: `Xóa ảnh #${index + 1} khỏi Album "${photo.album_name}"?`,
-      confirmText: "Xóa ảnh",
+      title: vi.portfolio.client.deletePhotoTitle,
+      description: vi.portfolio.client.deletePhotoDesc(index + 1, photo.album_name),
+      confirmText: vi.portfolio.client.deletePhotoConfirmBtn,
       variant: "destructive",
     });
     if (!ok) return;
@@ -507,7 +508,7 @@ export function PortfolioClient({
         });
         toast.error(res.message);
       } else {
-        toast.success("Đã xóa ảnh.");
+        toast.success(vi.portfolio.client.deletedPhotoToast);
         router.refresh();
       }
     });
@@ -531,7 +532,7 @@ export function PortfolioClient({
         toast.error(res.message);
       } else {
         setEditUrl(res.data.url);
-        toast.success("Đã tải ảnh thay thế lên.");
+        toast.success(vi.portfolio.client.replacedPhotoToast);
       }
     } finally {
       setIsReplacingFile(false);
@@ -553,7 +554,7 @@ export function PortfolioClient({
         toast.error(res.message);
       } else {
         setEditingPhoto(null);
-        toast.success("Đã lưu thay đổi ảnh.");
+        toast.success(vi.portfolio.client.savedPhotoToast);
         router.refresh();
       }
     });
@@ -566,10 +567,10 @@ export function PortfolioClient({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Quản lý Portfolio
+            {vi.portfolio.client.pageTitle}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed mt-0.5">
-            Sắp xếp thứ tự hiển thị ảnh, tải lên hàng loạt theo từng Album và đồng bộ trực tiếp ra trang khách hàng.
+            {vi.portfolio.client.pageSubtitle}
           </p>
         </div>
 
@@ -580,7 +581,7 @@ export function PortfolioClient({
             className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium hover:bg-accent transition-colors"
           >
             <ExternalLink className="h-4 w-4" />
-            Xem trang khách
+            {vi.portfolio.client.viewCustomerPageBtn}
           </Link>
         </div>
       </div>
@@ -652,7 +653,7 @@ export function PortfolioClient({
                   <span className="text-muted-foreground">({alb.count})</span>
                   {hasLink && (
                     <span
-                      title="Album này đã được gắn link"
+                      title={vi.portfolio.client.hasLinkTitle}
                       className="inline-flex items-center text-emerald-600"
                     >
                       <Link2 className="h-3.5 w-3.5" />
@@ -676,7 +677,7 @@ export function PortfolioClient({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              + Tạo Album mới
+              {vi.portfolio.client.createAlbumBtn}
             </button>
           </div>
 
@@ -693,7 +694,7 @@ export function PortfolioClient({
                 }`}
               >
                 <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Mở link</span>
+                <span className="truncate">{vi.portfolio.client.openLinkBtn}</span>
                 {currentAlbumExternalUrl && (
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
                 )}
@@ -706,7 +707,7 @@ export function PortfolioClient({
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-muted/60 px-2.5 sm:px-3 text-xs font-medium hover:bg-muted cursor-pointer"
               >
                 <Pencil className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Đổi tên</span>
+                <span className="truncate">{vi.portfolio.client.renameBtn}</span>
               </button>
 
               <button
@@ -716,7 +717,7 @@ export function PortfolioClient({
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-destructive/10 px-2.5 sm:px-3 text-xs font-medium text-destructive hover:bg-destructive/20 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Xóa Album</span>
+                <span className="truncate">{vi.portfolio.client.deleteAlbumBtn}</span>
               </button>
             </div>
           )}
@@ -726,13 +727,13 @@ export function PortfolioClient({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 rounded-xl bg-muted/40 p-3.5">
             <div>
               <label className="block text-xs font-medium mb-1">
-                Tên Album mới trong nhóm <strong>{selectedGroup}</strong> *
+                {vi.portfolio.client.newAlbumLabelBefore}<strong>{selectedGroup}</strong> *
               </label>
               <input
                 type="text"
                 value={newAlbumInput}
                 onChange={(e) => setNewAlbumInput(e.target.value)}
-                placeholder="VD: Nàng Thơ Mùa Thu 2026..."
+                placeholder={vi.portfolio.client.newAlbumPlaceholder}
                 className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary focus:outline-none"
                 autoFocus
               />
@@ -741,7 +742,7 @@ export function PortfolioClient({
             <div className="flex flex-col sm:flex-row sm:items-end gap-2">
               <div className="flex-1">
                 <label className="block text-xs font-medium mb-1">
-                  Link kho ảnh gốc của Album (tùy chọn)
+                  {vi.portfolio.client.newAlbumLinkLabel}
                 </label>
                 <input
                   type="text"
@@ -758,7 +759,7 @@ export function PortfolioClient({
                   onClick={() => setIsCreatingAlbumMode(false)}
                   className="h-10 rounded-lg border sm:border-0 px-3 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                 >
-                  Hủy
+                  {vi.common.cancel}
                 </button>
               )}
             </div>
@@ -805,7 +806,7 @@ export function PortfolioClient({
             <div className="space-y-2 py-1">
               <Loader2 className="h-7 w-7 animate-spin text-primary mx-auto" />
               <p className="text-sm font-medium">
-                Đang tối ưu & tải ảnh {uploadProgress.current}/{uploadProgress.total}...
+                {vi.portfolio.client.uploadingProgress(uploadProgress.current, uploadProgress.total)}
               </p>
               <p className="text-xs text-muted-foreground truncate max-w-[240px] sm:max-w-xs mx-auto">
                 {uploadProgress.label}
@@ -817,12 +818,12 @@ export function PortfolioClient({
                 <ImagePlus className="h-5 w-5" />
               </div>
               <p className="text-sm font-medium">
-                <span className="hidden sm:inline">Kéo thả nhiều ảnh vào đây hoặc </span>
-                <span className="text-primary underline">chọn ảnh từ thư viện máy</span>
+                <span className="hidden sm:inline">{vi.portfolio.client.dropzoneDesktop}</span>
+                <span className="text-primary underline">{vi.portfolio.client.dropzonePick}</span>
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Chọn nhiều ảnh cùng lúc (JPG, PNG, WEBP) • Thêm vào{" "}
-                <strong>{activeAlbumName || "Album mới"}</strong>
+                {vi.portfolio.client.dropzoneHintBefore}
+                <strong>{activeAlbumName || vi.portfolio.client.dropzoneNewAlbumFallback}</strong>
               </p>
             </div>
           )}
@@ -833,23 +834,23 @@ export function PortfolioClient({
         <div className="flex items-center gap-1.5 sm:gap-2">
           <GripVertical className="h-4 w-4 text-primary shrink-0" />
           <span>
-            <span className="hidden lg:inline">Kéo thả thẻ ảnh hoặc dùng nút mũi tên </span>
-            <span className="lg:hidden">Dùng nút mũi tên trên ảnh </span>
-            để đổi vị trí. Ảnh <strong>#1</strong> làm bìa Album.
+            <span className="hidden lg:inline">{vi.portfolio.client.reorderHintDesktop}</span>
+            <span className="lg:hidden">{vi.portfolio.client.reorderHintMobile}</span>
+            {vi.portfolio.client.reorderHintAfter}<strong>#1</strong>{vi.portfolio.client.reorderHintCoverSuffix}
           </span>
         </div>
         {activeAlbumPhotos.length > 0 && (
           <span className="font-medium text-foreground">
-            Tổng cộng: {activeAlbumPhotos.length} ảnh
+            {vi.portfolio.client.totalPhotosLabel(activeAlbumPhotos.length)}
           </span>
         )}
       </div>
 
       {activeAlbumPhotos.length === 0 ? (
         <div className="rounded-2xl border bg-card p-10 sm:p-12 text-center space-y-2">
-          <p className="text-sm font-medium">Chưa có ảnh nào trong mục này</p>
+          <p className="text-sm font-medium">{vi.portfolio.client.emptyTitle}</p>
           <p className="text-xs text-muted-foreground">
-            Hãy chọn ảnh từ thư viện ở khung phía trên để bắt đầu xây dựng Album.
+            {vi.portfolio.client.emptyDesc}
           </p>
         </div>
       ) : (
@@ -893,7 +894,7 @@ export function PortfolioClient({
                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted">
                   <img
                     src={photo.image_url}
-                    alt={`${photo.album_name} - Ảnh ${index + 1}`}
+                    alt={vi.portfolio.client.photoAlt(photo.album_name, index + 1)}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-103 select-none"
                     draggable={false}
                   />
@@ -907,14 +908,14 @@ export function PortfolioClient({
                       }`}
                     >
                       <GripVertical className="hidden lg:block h-3 w-3" />
-                      {isCover ? "#1 Bìa" : `#${index + 1}`}
+                      {isCover ? vi.portfolio.client.coverBadge : `#${index + 1}`}
                     </span>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setLightboxIndex(index)}
-                    title="Xem phóng to"
+                    title={vi.portfolio.client.zoomTitle}
                     className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-black/80 transition-opacity cursor-pointer"
                   >
                     <ZoomIn className="h-4 w-4" />
@@ -925,7 +926,7 @@ export function PortfolioClient({
                       type="button"
                       disabled={index === 0 || isPending}
                       onClick={() => handleMoveIndex(index, index - 1)}
-                      title="Di chuyển lên trước"
+                      title={vi.portfolio.client.movePrevTitle}
                       className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 active:bg-white/30 disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
@@ -936,15 +937,15 @@ export function PortfolioClient({
                         type="button"
                         disabled={isPending}
                         onClick={() => handleMoveIndex(index, 0)}
-                        title="Đưa lên đầu làm ảnh bìa"
+                        title={vi.portfolio.client.setCoverTitle}
                         className="inline-flex h-7 items-center gap-1 rounded-lg bg-white/15 px-1.5 sm:px-2 text-[11px] sm:text-xs font-medium hover:bg-white/25 active:bg-white/30 cursor-pointer"
                       >
                         <ArrowUpToLine className="h-3 w-3 shrink-0" />
-                        <span>Bìa</span>
+                        <span>{vi.portfolio.client.setCoverLabel}</span>
                       </button>
                     ) : (
                       <span className="text-[11px] sm:text-xs text-white/75 px-1 truncate">
-                        Ảnh bìa
+                        {vi.portfolio.client.isCoverLabel}
                       </span>
                     )}
 
@@ -954,7 +955,7 @@ export function PortfolioClient({
                         index === activeAlbumPhotos.length - 1 || isPending
                       }
                       onClick={() => handleMoveIndex(index, index + 1)}
-                      title="Di chuyển ra sau"
+                      title={vi.portfolio.client.moveNextTitle}
                       className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 active:bg-white/30 disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -979,16 +980,16 @@ export function PortfolioClient({
                     <button
                       type="button"
                       onClick={() => openEditModal(photo)}
-                      title="Đổi Album / Danh mục / Thay ảnh"
+                      title={vi.portfolio.client.editPhotoTitle}
                       className="inline-flex h-7 w-7 sm:w-auto items-center justify-center gap-1 rounded-lg sm:px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Sửa</span>
+                      <span className="hidden sm:inline">{vi.portfolio.client.editBtnShort}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeletePhoto(photo, index)}
-                      title="Xóa ảnh"
+                      title={vi.portfolio.client.deletePhotoBtnTitle}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1005,12 +1006,12 @@ export function PortfolioClient({
         open={isAlbumLinkModalOpen}
         onOpenChange={setIsAlbumLinkModalOpen}
         title={`Link Album: ${resolvedSelectedAlbum}`}
-        description={`Danh mục: ${selectedGroup} • Chỉ hiển thị cho Admin đối chiếu`}
+        description={vi.portfolio.client.linkModalDesc(selectedGroup)}
       >
         <form onSubmit={handleSaveAlbumLink} className="space-y-4">
           <div className="space-y-2">
             <label className="block text-xs font-medium">
-              Đường dẫn kho ảnh gốc (Google Drive / Facebook / Flickr...)
+              {vi.portfolio.client.linkInputLabel}
             </label>
             <input
               type="text"
@@ -1021,7 +1022,7 @@ export function PortfolioClient({
               autoFocus
             />
             <p className="text-[11px] text-muted-foreground">
-              Dán link vào ô trên rồi bấm <strong>Lưu link</strong>. Xóa trắng ô nếu muốn gỡ link.
+              {vi.portfolio.client.linkModalHintBefore}<strong>{vi.portfolio.client.linkModalHintStrong}</strong>{vi.portfolio.client.linkModalHintAfter}
             </p>
           </div>
 
@@ -1034,7 +1035,7 @@ export function PortfolioClient({
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                Mở link ngay
+                {vi.portfolio.client.openLinkNowBtn}
               </a>
             ) : (
               <span />
@@ -1046,14 +1047,14 @@ export function PortfolioClient({
                 onClick={() => setIsAlbumLinkModalOpen(false)}
                 className="h-10 rounded-xl px-4 text-sm font-medium hover:bg-muted cursor-pointer"
               >
-                Đóng
+                {vi.portfolio.client.closeBtn}
               </button>
               <button
                 type="submit"
                 disabled={isPending}
                 className="h-10 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
               >
-                Lưu link
+                {vi.portfolio.client.saveLinkBtn}
               </button>
             </div>
           </div>
@@ -1066,7 +1067,7 @@ export function PortfolioClient({
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                Mở trang khách của Album này
+                {vi.portfolio.client.openPublicAlbumBtn}
               </Link>
             </div>
           )}
@@ -1078,14 +1079,14 @@ export function PortfolioClient({
         onOpenChange={(open) => {
           if (!open) setEditingPhoto(null);
         }}
-        title="Chỉnh sửa ảnh"
+        title={vi.portfolio.client.editModalTitle}
       >
         <form onSubmit={handleSaveEditModal} className="space-y-4">
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium mb-1">
-                  Danh mục chính
+                  {vi.portfolio.client.mainGroupLabel}
                 </label>
                 <select
                   value={editGroup}
@@ -1102,7 +1103,7 @@ export function PortfolioClient({
 
               <div>
                 <label className="block text-xs font-medium mb-1">
-                  Tên Album
+                  {vi.portfolio.client.albumNameLabel}
                 </label>
                 <input
                   type="text"
@@ -1122,18 +1123,18 @@ export function PortfolioClient({
 
             <div>
               <label className="block text-xs font-medium mb-1">
-                Thay tệp ảnh khác (tùy chọn)
+                {vi.portfolio.client.replaceFileLabel}
               </label>
               <label className="flex h-11 sm:h-10 items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/30 px-3 text-xs font-medium hover:bg-muted/60 cursor-pointer">
                 {isReplacingFile ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Đang tải ảnh mới...
+                    {vi.portfolio.client.uploadingNewFile}
                   </>
                 ) : (
                   <>
                     <Upload className="h-4 w-4" />
-                    Chọn ảnh mới từ thiết bị
+                    {vi.portfolio.client.pickNewFile}
                   </>
                 )}
                 <input
@@ -1156,14 +1157,14 @@ export function PortfolioClient({
               onClick={() => setEditingPhoto(null)}
               className="h-10 rounded-xl px-4 text-sm font-medium hover:bg-muted cursor-pointer"
             >
-              Hủy
+              {vi.common.cancel}
             </button>
             <button
               type="submit"
               disabled={isPending || isReplacingFile}
               className="h-10 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
             >
-              Lưu thay đổi
+              {vi.common.save}
             </button>
           </div>
         </form>
@@ -1217,7 +1218,7 @@ export function PortfolioClient({
           >
             <img
               src={activeAlbumPhotos[lightboxIndex].image_url}
-              alt={`${activeAlbumName} - Ảnh ${lightboxIndex + 1}`}
+              alt={vi.portfolio.client.photoAlt(activeAlbumName, lightboxIndex + 1)}
               className="max-h-[76dvh] sm:max-h-[80dvh] w-auto rounded-xl object-contain"
             />
             <p className="text-xs sm:text-sm font-medium text-white text-center px-4">

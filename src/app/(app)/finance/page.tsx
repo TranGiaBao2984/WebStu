@@ -26,7 +26,7 @@ export default async function FinancePage({
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{vi.nav.finance}</h1>
         <p className="text-sm text-muted-foreground">
-          Báo cáo doanh thu thực tế, dòng tiền thu/chi và lợi nhuận Studio theo tháng
+          {vi.finance.subtitle}
         </p>
       </div>
 

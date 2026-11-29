@@ -2,17 +2,16 @@ import type { Metadata } from "next";
 import { listPublicPortfolioPhotos } from "@/features/portfolio/queries";
 import { CustomerPortfolioClient } from "@/components/customer/customer-portfolio-client";
 import type { PortfolioPhoto } from "@/features/portfolio/types";
+import { vi } from "@/i18n/vi";
 
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Bộ sưu tập ảnh mẫu | Ni Studio",
-  description:
-    "Khám phá các album ảnh Concept và Ngoại cảnh được thực hiện bởi Ni Studio.",
+  title: vi.customerPage.metaTitle,
+  description: vi.customerPage.metaDesc,
   openGraph: {
-    title: "Bộ sưu tập ảnh mẫu | Ni Studio",
-    description:
-      "Khám phá các album ảnh Concept và Ngoại cảnh được thực hiện bởi Ni Studio.",
+    title: vi.customerPage.metaTitle,
+    description: vi.customerPage.metaDesc,
     type: "website",
     locale: "vi_VN",
   },

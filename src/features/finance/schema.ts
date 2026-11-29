@@ -1,23 +1,24 @@
 import { z } from "zod";
 import { uuidSchema } from "@/lib/validation";
+import { vi } from "@/i18n/vi";
 
 export const EXPENSE_SCOPES = ["booking", "general", "capex"] as const;
 
 export const createExpenseSchema = z
   .object({
     scope: z.enum(EXPENSE_SCOPES, {
-      message: "Nhóm chi phí không hợp lệ.",
+      message: vi.finance.validation.invalidScope,
     }),
     booking_id: z.string().optional().or(z.literal("")),
     category: z
       .string()
       .trim()
-      .min(1, "Vui lòng nhập hạng mục chi phí.")
-      .max(150, "Nội dung khoản chi tối đa 150 ký tự."),
+      .min(1, vi.finance.validation.categoryRequired)
+      .max(150, vi.finance.validation.categoryMax),
     amount: z
       .number()
-      .int("Số tiền phải là số nguyên VND.")
-      .positive("Số tiền chi phí phải lớn hơn 0.")
+      .int(vi.finance.validation.amountInt)
+      .positive(vi.finance.validation.amountPositive)
       .max(10_000_000_000),
     is_paid: z.boolean(),
     paid_at: z.string().optional().or(z.literal("")),
@@ -27,7 +28,7 @@ export const createExpenseSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["booking_id"],
-        message: "Lịch hẹn được chọn không hợp lệ.",
+        message: vi.finance.validation.invalidBooking,
       });
     }
   });

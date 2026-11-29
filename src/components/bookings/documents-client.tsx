@@ -16,6 +16,7 @@ import { formatDateTimeVN } from "@/lib/date";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { vi } from "@/i18n/vi";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -45,7 +46,7 @@ export function DocumentsClient({
       if (!res.ok) {
         toast.error(res.message);
       } else {
-        toast.success("Đã xuất Phiếu xác nhận (Snapshot) mới.");
+        toast.success(vi.documents.createdToast);
         router.refresh();
       }
     });
@@ -57,7 +58,7 @@ export function DocumentsClient({
       if (!res.ok) {
         toast.error(res.message);
       } else {
-        toast.success(`Đã đồng bộ lại dữ liệu mới nhất cho phiếu ${doc.code}.`);
+        toast.success(vi.documents.syncedDetailToast(doc.code));
         router.refresh();
       }
     });
@@ -65,9 +66,9 @@ export function DocumentsClient({
 
   const handleDelete = async (doc: BookingDocumentRow) => {
     const confirmed = await confirm({
-      title: "Xóa phiếu xác nhận",
-      description: `Bạn có chắc muốn xóa phiếu xác nhận "${doc.code}" không?`,
-      confirmText: "Xóa phiếu",
+      title: vi.documents.deleteConfirmTitle,
+      description: vi.documents.deleteConfirmDesc(doc.code),
+      confirmText: vi.documents.deleteConfirmBtn,
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -78,7 +79,7 @@ export function DocumentsClient({
         toast.error(res.message);
       } else {
         if (previewDocId === doc.id) setPreviewDocId(null);
-        toast.success("Đã xóa phiếu xác nhận.");
+        toast.success(vi.documents.deletedToast);
         router.refresh();
       }
     });
@@ -88,9 +89,9 @@ export function DocumentsClient({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Xuất Phiếu xác nhận dịch vụ (Snapshot)</CardTitle>
+          <CardTitle className="text-base">{vi.documents.createCardTitle}</CardTitle>
           <CardDescription>
-            Dữ liệu tên Studio, gói chụp, ca chụp và công nợ tại thời điểm xuất sẽ được đóng băng cố định để gửi cho khách.
+            {vi.documents.createCardDesc}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -100,7 +101,7 @@ export function DocumentsClient({
               value={selectedBookingId}
               onChange={(e) => setSelectedBookingId(e.target.value)}
             >
-              <option value="">-- Chọn lịch hẹn cần xuất phiếu --</option>
+              <option value="">{vi.documents.selectBookingPlaceholder}</option>
               {bookings.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.shortCode} • {b.title} — {b.clientName} ({formatVND(b.total_price)})
@@ -109,7 +110,7 @@ export function DocumentsClient({
             </select>
             <Button type="submit" disabled={isPending || !selectedBookingId}>
               <Plus className="mr-1.5 h-4 w-4" />
-              Xuất phiếu xác nhận
+              {vi.documents.createBtn}
             </Button>
           </form>
         </CardContent>
@@ -118,7 +119,7 @@ export function DocumentsClient({
       {documents.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Chưa có phiếu xác nhận nào. Hãy chọn một lịch hẹn phía trên để xuất phiếu đầu tiên.
+            {vi.documents.empty}
           </CardContent>
         </Card>
       ) : (
@@ -136,8 +137,8 @@ export function DocumentsClient({
                       <span className="font-semibold">{snap?.booking?.title}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Khách hàng: <span className="font-medium text-foreground">{snap?.client?.name}</span>
-                      {snap?.client?.phone ? ` (${snap.client.phone})` : ""} • Đồng bộ lần cuối:{" "}
+                      {vi.documents.clientLabel} <span className="font-medium text-foreground">{snap?.client?.name}</span>
+                      {snap?.client?.phone ? ` (${snap.client.phone})` : ""} • {vi.documents.lastSyncedLabel}{" "}
                       {formatDateTimeVN(doc.synced_at)}
                     </p>
                   </div>
@@ -161,10 +162,10 @@ export function DocumentsClient({
                       variant="outline"
                       disabled={isPending}
                       onClick={() => handleSync(doc)}
-                      title="Cập nhật lại số liệu mới nhất từ lịch hẹn"
+                      title={vi.documents.syncTitle}
                     >
                       <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                      Đồng bộ
+                      {vi.documents.syncBtn}
                     </Button>
                     <Button
                       type="button"

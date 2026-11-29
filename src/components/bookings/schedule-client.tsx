@@ -101,7 +101,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
   const rangeLabel =
     mode === "week"
       ? `${formatDateVN(`${weekDays[0].dateKey}T12:00:00+07:00`)} – ${formatDateVN(`${weekDays[6].dateKey}T12:00:00+07:00`)}`
-      : `Tháng ${anchorMonth.slice(5, 7)}/${anchorMonth.slice(0, 4)}`;
+      : vi.schedule.monthLabel(anchorMonth.slice(5, 7), anchorMonth.slice(0, 4));
 
   return (
     <div className="space-y-4">
@@ -110,7 +110,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           <div className="flex items-center gap-2 font-semibold text-amber-900">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
-              Phát hiện {conflictPairs.length} cặp ca chụp trùng khung giờ trong lịch làm việc:
+              {vi.schedule.conflictNotice(conflictPairs.length)}
             </span>
           </div>
           <ul className="mt-1.5 space-y-1 pl-6 list-disc">
@@ -124,7 +124,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                   {pair.first.shortCode} ({formatTimeVN(pair.first.startIso)}–
                   {formatTimeVN(pair.first.endIso)})
                 </Link>{" "}
-                trùng với{" "}
+                {vi.schedule.conflictWith}{" "}
                 <Link
                   href={`/bookings/${pair.second.bookingId}`}
                   className="underline font-medium hover:text-primary"
@@ -225,7 +225,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                               {hasConflict && (
                                 <AlertTriangle
                                   className="h-3.5 w-3.5 shrink-0 text-amber-600"
-                                  aria-label="Trùng khung giờ"
+                                  aria-label={vi.schedule.conflictAria}
                                 />
                               )}
                             </div>
@@ -290,7 +290,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                                 ? "bg-amber-600 text-white"
                                 : "bg-primary text-primary-foreground"
                             )}
-                            title={`${hasConflict ? "[TRÙNG GIỜ] " : ""}${formatTimeVN(s.startIso)} ${s.bookingTitle} - ${s.clientName}`}
+                            title={`${hasConflict ? vi.schedule.conflictTitlePrefix : ""}${formatTimeVN(s.startIso)} ${s.bookingTitle} - ${s.clientName}`}
                           >
                             {formatTimeVN(s.startIso)} {s.clientName}
                           </Link>
@@ -329,7 +329,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                   <div className="flex items-center gap-2">
                     {hasConflict && (
                       <Badge variant="outline" className="border-amber-400 bg-amber-100 text-amber-900">
-                        Trùng giờ
+                        {vi.schedule.conflictBadge}
                       </Badge>
                     )}
                     <BookingStatusBadge status={s.bookingStatus} />
