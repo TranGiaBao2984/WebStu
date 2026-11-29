@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
@@ -31,6 +31,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VnDateInput, VnTimeInput } from "@/components/ui/vn-date-time";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -561,15 +562,15 @@ export function NewBookingForm({
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.sessionDate}</Label>
-                <Input type="date" {...form.register("session_date")} />
+                <Controller control={form.control} name="session_date" render={({ field }) => <VnDateInput value={field.value ?? ""} onChange={field.onChange} />} />
               </div>
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.startTime}</Label>
-                <Input type="time" {...form.register("start_time")} />
+                <Controller control={form.control} name="start_time" render={({ field }) => <VnTimeInput value={field.value ?? ""} onChange={field.onChange} />} />
               </div>
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.endTime}</Label>
-                <Input type="time" {...form.register("end_time")} />
+                <Controller control={form.control} name="end_time" render={({ field }) => <VnTimeInput value={field.value ?? ""} onChange={field.onChange} />} />
                 {form.formState.errors.end_time && (
                   <p className="text-xs text-destructive">
                     {form.formState.errors.end_time.message}

@@ -41,6 +41,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VnDateInput, VnTimeInput } from "@/components/ui/vn-date-time";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -461,15 +462,15 @@ export function BookingDetailClient({
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
                 <Label className="text-xs">{vi.bookings.form.sessionDate}</Label>
-                <Input type="date" value={sessDate} onChange={(e) => setSessDate(e.target.value)} />
+                <VnDateInput value={sessDate} onChange={setSessDate} />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">{vi.bookings.form.startTime}</Label>
-                <Input type="time" value={sessStart} onChange={(e) => setSessStart(e.target.value)} />
+                <VnTimeInput value={sessStart} onChange={setSessStart} />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">{vi.bookings.form.endTime}</Label>
-                <Input type="time" value={sessEnd} onChange={(e) => setSessEnd(e.target.value)} />
+                <VnTimeInput value={sessEnd} onChange={setSessEnd} />
               </div>
             </div>
 

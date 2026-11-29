@@ -1,4 +1,20 @@
 export const vi = {
+  dateTimePicker: {
+    datePlaceholder: "dd/mm/yyyy",
+    timePlaceholder: "HH:mm",
+    openCalendarAria: "Mở lịch chọn ngày",
+    openTimeAria: "Mở bảng chọn giờ 24h",
+    prevMonthAria: "Tháng trước",
+    nextMonthAria: "Tháng sau",
+    monthYearLabel: (month: number, year: number) => `Tháng ${month}, ${year}`,
+    weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
+    todayBtn: "Hôm nay",
+    clearBtn: "Xóa",
+    hourColumnTitle: "Giờ (24h)",
+    minuteColumnTitle: "Phút",
+    quickSlotsLabel: "Khung giờ nhanh",
+    doneBtn: "Xong",
+  },
   common: {
     appName: "Studio của tôi",
     save: "Lưu thay đổi",

@@ -1,3 +1,4 @@
+import { VnDateInput, VnTimeInput } from "@/components/ui/vn-date-time";
 "use client";
 
 import { useState, useTransition, useMemo } from "react";
@@ -293,11 +294,7 @@ export function AlbumsClient({
                 </div>
                 <div className="space-y-1.5">
                   <Label>{vi.albums.manage.dueDateLabel}</Label>
-                  <Input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                  />
+                  <VnDateInput value={dueDate} onChange={setDueDate} />
                 </div>
               </div>
             </div>
