@@ -40,10 +40,16 @@ export function NewBookingForm({
   clients,
   packages,
   defaultClientId,
+  defaultDate,
+  defaultStartTime,
+  defaultEndTime,
 }: {
   clients: Pick<ClientRow, "id" | "name" | "phone">[];
   packages: ServicePackageRow[];
   defaultClientId?: string;
+  defaultDate?: string;
+  defaultStartTime?: string;
+  defaultEndTime?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -68,9 +74,9 @@ export function NewBookingForm({
       package_id: "",
       custom_item_name: "",
       custom_item_amount: 0,
-      session_date: getDateKeyHCM(),
-      start_time: "09:00",
-      end_time: "11:00",
+      session_date: defaultDate || getDateKeyHCM(),
+      start_time: defaultStartTime || "09:00",
+      end_time: defaultEndTime || "11:00",
       location: "",
       crew_note: "",
       deposit_amount: 0,

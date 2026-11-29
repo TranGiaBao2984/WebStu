@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, MapPin, AlertTriangle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, MapPin, AlertTriangle, Plus } from "lucide-react";
 import type { ScheduleSessionItem } from "@/features/bookings/queries";
 import {
   getDateKeyHCM,
@@ -13,18 +14,59 @@ import {
   formatTimeVN,
   formatDateVN,
 } from "@/lib/date";
-import { BookingStatusBadge } from "./status-badge";
 import { vi } from "@/i18n/vi";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+const START_HOUR = 6;
+const END_HOUR = 22;
+const TOTAL_HOURS = END_HOUR - START_HOUR;
+const TOTAL_SLOTS = TOTAL_HOURS * 2; // 30 phút mỗi slot
+const SLOT_HEIGHT_PX = 32; // 64px / giờ
+const GRID_HEIGHT_PX = TOTAL_SLOTS * SLOT_HEIGHT_PX;
+
+const HOURS = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => START_HOUR + i);
+
+function formatMinutesToTime(totalMins: number): string {
+  const clamped = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60, totalMins));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function getMinutesFromMidnightHCM(iso: string): number {
+  const dt = new Date(iso);
+  const hcmDate = new Date(dt.getTime() + 7 * 60 * 60 * 1000);
+  return hcmDate.getUTCHours() * 60 + hcmDate.getUTCMinutes();
+}
+
+function getDateMeta(dateKey: string) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dayIdx = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return {
+    dayIdx,
+    shortWeekday: vi.schedule.shortWeekdaysSunFirst[dayIdx],
+    fullWeekday: vi.schedule.fullWeekdays[dayIdx],
+    day: d,
+    month: m,
+    year: y,
+    ddmm: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`,
+  };
+}
+
+interface DragSelection {
+  dateKey: string;
+  startSlot: number;
+  currentSlot: number;
+}
+
 export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }) {
+  const router = useRouter();
   const todayKey = useMemo(() => getDateKeyHCM(), []);
-  const [mode, setMode] = useState<"week" | "month">("week");
+  const [mode, setMode] = useState<"day" | "week" | "month">("week");
   const [anchorDate, setAnchorDate] = useState(todayKey);
   const [anchorMonth, setAnchorMonth] = useState(todayKey.slice(0, 7));
+  const [dragSelection, setDragSelection] = useState<DragSelection | null>(null);
+  const dragRef = useRef<DragSelection | null>(null);
 
   const sessionsByDay = useMemo(() => {
     const map = new Map<string, ScheduleSessionItem[]>();
@@ -33,6 +75,9 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
       const list = map.get(key) ?? [];
       list.push(s);
       map.set(key, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => new Date(a.startIso).getTime() - new Date(b.startIso).getTime());
     }
     return map;
   }, [sessions]);
@@ -48,17 +93,13 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
     for (const [, dayList] of sessionsByDay.entries()) {
       if (dayList.length < 2) continue;
-      const sorted = [...dayList].sort(
-        (a, b) => new Date(a.startIso).getTime() - new Date(b.startIso).getTime()
-      );
-
-      for (let i = 0; i < sorted.length; i++) {
-        const a = sorted[i];
+      for (let i = 0; i < dayList.length; i++) {
+        const a = dayList[i];
         const aStart = new Date(a.startIso).getTime();
         const aEnd = new Date(a.endIso).getTime();
 
-        for (let j = i + 1; j < sorted.length; j++) {
-          const b = sorted[j];
+        for (let j = i + 1; j < dayList.length; j++) {
+          const b = dayList[j];
           const bStart = new Date(b.startIso).getTime();
           const bEnd = new Date(b.endIso).getTime();
 
@@ -84,13 +125,35 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
   const monthCells = useMemo(() => getMonthGridHCM(anchorMonth), [anchorMonth]);
 
   const handlePrev = () => {
-    if (mode === "week") setAnchorDate((d) => shiftDateKey(d, -7));
-    else setAnchorMonth((m) => shiftYearMonth(m, -1));
+    if (mode === "day") {
+      const next = shiftDateKey(anchorDate, -1);
+      setAnchorDate(next);
+      setAnchorMonth(next.slice(0, 7));
+    } else if (mode === "week") {
+      const next = shiftDateKey(anchorDate, -7);
+      setAnchorDate(next);
+      setAnchorMonth(next.slice(0, 7));
+    } else {
+      const nextM = shiftYearMonth(anchorMonth, -1);
+      setAnchorMonth(nextM);
+      setAnchorDate(`${nextM}-01`);
+    }
   };
 
   const handleNext = () => {
-    if (mode === "week") setAnchorDate((d) => shiftDateKey(d, 7));
-    else setAnchorMonth((m) => shiftYearMonth(m, 1));
+    if (mode === "day") {
+      const next = shiftDateKey(anchorDate, 1);
+      setAnchorDate(next);
+      setAnchorMonth(next.slice(0, 7));
+    } else if (mode === "week") {
+      const next = shiftDateKey(anchorDate, 7);
+      setAnchorDate(next);
+      setAnchorMonth(next.slice(0, 7));
+    } else {
+      const nextM = shiftYearMonth(anchorMonth, 1);
+      setAnchorMonth(nextM);
+      setAnchorDate(`${nextM}-01`);
+    }
   };
 
   const handleToday = () => {
@@ -98,10 +161,170 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
     setAnchorMonth(todayKey.slice(0, 7));
   };
 
-  const rangeLabel =
-    mode === "week"
-      ? `${formatDateVN(`${weekDays[0].dateKey}T12:00:00+07:00`)} – ${formatDateVN(`${weekDays[6].dateKey}T12:00:00+07:00`)}`
-      : vi.schedule.monthLabel(anchorMonth.slice(5, 7), anchorMonth.slice(0, 4));
+  const headingLabel = useMemo(() => {
+    if (mode === "day") {
+      const meta = getDateMeta(anchorDate);
+      return vi.schedule.topDayHeading(
+        meta.fullWeekday,
+        formatDateVN(`${anchorDate}T12:00:00+07:00`)
+      );
+    }
+    if (mode === "week") {
+      const firstMeta = getDateMeta(weekDays[0].dateKey);
+      return vi.schedule.weekRangeLabel(
+        firstMeta.ddmm,
+        formatDateVN(`${weekDays[6].dateKey}T12:00:00+07:00`)
+      );
+    }
+    return vi.schedule.monthLabel(
+      String(Number(anchorMonth.slice(5, 7))),
+      anchorMonth.slice(0, 4)
+    );
+  }, [anchorDate, anchorMonth, mode, weekDays]);
+
+  const getSlotFromPointerEvent = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
+    return Math.min(TOTAL_SLOTS - 1, Math.floor(relY / SLOT_HEIGHT_PX));
+  };
+
+  const handleColumnPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    dateKey: string
+  ) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const slot = getSlotFromPointerEvent(e);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const next: DragSelection = { dateKey, startSlot: slot, currentSlot: slot };
+    dragRef.current = next;
+    setDragSelection(next);
+  };
+
+  const handleColumnPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    const slot = getSlotFromPointerEvent(e);
+    if (slot !== dragRef.current.currentSlot) {
+      const updated = { ...dragRef.current, currentSlot: slot };
+      dragRef.current = updated;
+      setDragSelection(updated);
+    }
+  };
+
+  const handleColumnPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const current = dragRef.current;
+    if (!current) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragRef.current = null;
+    setDragSelection(null);
+
+    const minSlot = Math.min(current.startSlot, current.currentSlot);
+    const maxSlot = Math.max(current.startSlot, current.currentSlot);
+    const startMins = START_HOUR * 60 + minSlot * 30;
+    const endMins =
+      maxSlot === current.startSlot
+        ? Math.min(END_HOUR * 60, startMins + 60)
+        : START_HOUR * 60 + (maxSlot + 1) * 30;
+
+    const params = new URLSearchParams({
+      date: current.dateKey,
+      startTime: formatMinutesToTime(startMins),
+      endTime: formatMinutesToTime(endMins),
+    });
+    router.push(`/bookings/new?${params.toString()}`);
+  };
+
+  const renderDragOverlay = (dateKey: string) => {
+    if (!dragSelection || dragSelection.dateKey !== dateKey) return null;
+    const minSlot = Math.min(dragSelection.startSlot, dragSelection.currentSlot);
+    const maxSlot = Math.max(dragSelection.startSlot, dragSelection.currentSlot);
+    const startMins = START_HOUR * 60 + minSlot * 30;
+    const endMins =
+      maxSlot === dragSelection.startSlot
+        ? Math.min(END_HOUR * 60, startMins + 60)
+        : START_HOUR * 60 + (maxSlot + 1) * 30;
+
+    const topPx = minSlot * SLOT_HEIGHT_PX;
+    const heightPx = Math.max(
+      SLOT_HEIGHT_PX,
+      ((endMins - startMins) / 30) * SLOT_HEIGHT_PX
+    );
+
+    return (
+      <div
+        style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+        className="pointer-events-none absolute inset-x-1.5 z-20 flex flex-col justify-between rounded-xl border-2 border-dashed border-[#0297DE] bg-[#0297DE]/15 px-2.5 py-1.5 text-xs font-bold text-[#0297DE] shadow-2xs"
+      >
+        <span className="tabular-nums">
+          {formatMinutesToTime(startMins)} – {formatMinutesToTime(endMins)}
+        </span>
+        <span className="text-[10px] font-semibold text-[#026aa1]">
+          + {vi.bookings.newBooking}
+        </span>
+      </div>
+    );
+  };
+
+  const renderDayColumnSessions = (daySessions: ScheduleSessionItem[], compact = false) => {
+    return daySessions.map((s) => {
+      const startMins = getMinutesFromMidnightHCM(s.startIso);
+      const endMins = getMinutesFromMidnightHCM(s.endIso);
+      const clampedStart = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - 30, startMins));
+      const clampedEnd = Math.max(clampedStart + 30, Math.min(END_HOUR * 60, endMins));
+
+      const topPx = ((clampedStart - START_HOUR * 60) / 30) * SLOT_HEIGHT_PX + 2;
+      const heightPx = Math.max(30, ((clampedEnd - clampedStart) / 30) * SLOT_HEIGHT_PX - 4);
+      const hasConflict = conflictSessionIds.has(s.id);
+
+      return (
+        <Link
+          key={s.id}
+          href={`/bookings/${s.bookingId}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+          className={cn(
+            "absolute inset-x-1.5 z-10 overflow-hidden rounded-xl border px-2.5 py-1.5 text-xs shadow-2xs transition-all hover:z-20 hover:shadow-md",
+            hasConflict
+              ? "border-amber-400 bg-amber-50 text-amber-950 hover:border-amber-500"
+              : "border-[#0297DE]/35 bg-[#e6f5fd] text-foreground hover:border-[#0297DE] hover:bg-[#d8effc]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span
+              className={cn(
+                "truncate font-bold tabular-nums",
+                hasConflict ? "text-amber-800" : "text-[#0297DE]"
+              )}
+            >
+              {formatTimeVN(s.startIso)} – {formatTimeVN(s.endIso)}
+            </span>
+            {hasConflict && (
+              <AlertTriangle
+                className="h-3.5 w-3.5 shrink-0 text-amber-600"
+                aria-label={vi.schedule.conflictAria}
+              />
+            )}
+          </div>
+          <p className="truncate font-bold text-foreground">{s.bookingTitle}</p>
+          {!compact && heightPx >= 56 && (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+              <span className="truncate font-medium text-foreground/80">{s.clientName}</span>
+              {s.location && (
+                <span className="inline-flex items-center gap-0.5 truncate">
+                  <MapPin className="h-3 w-3 shrink-0 text-[#0297DE]" />
+                  <span className="truncate">{s.location}</span>
+                </span>
+              )}
+            </div>
+          )}
+        </Link>
+      );
+    });
+  };
+
+  const activeDayMeta = useMemo(() => getDateMeta(anchorDate), [anchorDate]);
+  const activeDaySessions = sessionsByDay.get(anchorDate) ?? [];
 
   return (
     <div className="space-y-4">
@@ -109,17 +332,15 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
           <div className="flex items-center gap-2 font-semibold text-amber-900">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-            <span>
-              {vi.schedule.conflictNotice(conflictPairs.length)}
-            </span>
+            <span>{vi.schedule.conflictNotice(conflictPairs.length)}</span>
           </div>
-          <ul className="mt-1.5 space-y-1 pl-6 list-disc">
+          <ul className="mt-1.5 list-disc space-y-1 pl-6">
             {conflictPairs.slice(0, 5).map((pair) => (
               <li key={pair.id}>
                 <span className="font-semibold">{pair.dateLabel}:</span>{" "}
                 <Link
                   href={`/bookings/${pair.first.bookingId}`}
-                  className="underline font-medium hover:text-primary"
+                  className="font-medium underline hover:text-[#0297DE]"
                 >
                   {pair.first.shortCode} ({formatTimeVN(pair.first.startIso)}–
                   {formatTimeVN(pair.first.endIso)})
@@ -127,7 +348,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                 {vi.schedule.conflictWith}{" "}
                 <Link
                   href={`/bookings/${pair.second.bookingId}`}
-                  className="underline font-medium hover:text-primary"
+                  className="font-medium underline hover:text-[#0297DE]"
                 >
                   {pair.second.shortCode} ({formatTimeVN(pair.second.startIso)}–
                   {formatTimeVN(pair.second.endIso)})
@@ -138,208 +359,335 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
         </div>
       )}
 
+      {/* Thanh điều hướng lịch & Bộ chuyển Ngày / Tuần / Tháng */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Button type="button" size="icon" variant="outline" onClick={handlePrev}>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label={vi.dashboard.calendar.prevMonthAria}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-white text-foreground shadow-2xs hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+          >
             <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={handleToday}>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToday}
+            className="h-9 rounded-xl border border-border bg-white px-4 text-xs font-semibold text-foreground shadow-2xs hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] cursor-pointer sm:text-sm"
+          >
             {vi.schedule.today}
-          </Button>
-          <Button type="button" size="icon" variant="outline" onClick={handleNext}>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNext}
+            aria-label={vi.dashboard.calendar.nextMonthAria}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-white text-foreground shadow-2xs hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+          >
             <ChevronRight className="h-4 w-4" />
-          </Button>
-          <span className="ml-1 text-sm font-semibold sm:text-base">{rangeLabel}</span>
+          </button>
+
+          <h1 className="ml-1.5 text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            {headingLabel}
+          </h1>
         </div>
 
-        <div className="flex gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "week" ? "default" : "outline"}
-            onClick={() => setMode("week")}
-          >
-            {vi.schedule.weekView}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "month" ? "default" : "outline"}
-            onClick={() => setMode("month")}
-          >
-            {vi.schedule.monthView}
-          </Button>
+        {/* Segmented Pill Toggle: Ngày / Tuần / Tháng */}
+        <div className="inline-flex items-center rounded-full border border-border bg-white p-1 shadow-2xs">
+          {(
+            [
+              { key: "day", label: vi.schedule.dayView },
+              { key: "week", label: vi.schedule.weekView },
+              { key: "month", label: vi.schedule.monthView },
+            ] as const
+          ).map((tab) => {
+            const active = mode === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setMode(tab.key)}
+                className={cn(
+                  "rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer sm:text-sm",
+                  active
+                    ? "bg-[#0297DE] text-white shadow-2xs"
+                    : "text-muted-foreground hover:text-[#0297DE]"
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {mode === "week" ? (
-        <div className="grid gap-3 md:grid-cols-7">
-          {weekDays.map((day, idx) => {
-            const daySessions = sessionsByDay.get(day.dateKey) ?? [];
-            return (
-              <Card
-                key={day.dateKey}
-                className={cn(day.isToday && "border-primary ring-1 ring-primary/40")}
+      {/* Ghi chú hướng dẫn kéo dọc chọn giờ */}
+      {mode !== "month" && (
+        <p className="text-xs text-muted-foreground sm:text-sm">
+          {vi.schedule.dragHelperPrefix}
+          <span className="font-semibold text-[#0297DE]">
+            {vi.schedule.dragHelperHighlight}
+          </span>
+          {vi.schedule.dragHelperSuffix}
+        </p>
+      )}
+
+      {/* CHẾ ĐỘ NGÀY */}
+      {mode === "day" && (
+        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
+          {/* Header Ngày */}
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-4 py-4 sm:px-6">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-accent text-[#0297DE]">
+                <span className="text-[10px] font-bold uppercase tracking-wider">
+                  {activeDayMeta.shortWeekday}
+                </span>
+                <span className="text-lg font-extrabold leading-none tabular-nums">
+                  {activeDayMeta.day}
+                </span>
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-foreground sm:text-lg">
+                  {vi.schedule.fullDateHeading(
+                    activeDayMeta.fullWeekday,
+                    activeDayMeta.day,
+                    activeDayMeta.month,
+                    activeDayMeta.year
+                  )}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {vi.schedule.daySessionCount(activeDaySessions.length)}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href={`/bookings/new?date=${anchorDate}`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0297DE] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{vi.bookings.newBooking}</span>
+            </Link>
+          </div>
+
+          {/* Trục giờ 06:00 - 22:00 */}
+          <div className="max-h-[68vh] overflow-y-auto">
+            <div className="grid grid-cols-[64px_1fr] sm:grid-cols-[76px_1fr]">
+              {/* Cột mốc giờ */}
+              <div
+                style={{ height: `${GRID_HEIGHT_PX}px` }}
+                className="relative select-none border-r border-border bg-white"
               >
-                <CardContent className="space-y-2.5 p-3">
-                  <div className="flex items-center justify-between border-b pb-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {vi.schedule.weekdays[idx]}
-                    </span>
+                {HOURS.slice(0, -1).map((hour, idx) => (
+                  <div
+                    key={hour}
+                    style={{ top: `${idx * SLOT_HEIGHT_PX * 2}px` }}
+                    className="absolute inset-x-0 -translate-y-2 pr-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums"
+                  >
+                    {String(hour).padStart(2, "0")}:00
+                  </div>
+                ))}
+              </div>
+
+              {/* Vùng kéo dọc chọn giờ */}
+              <div
+                onPointerDown={(e) => handleColumnPointerDown(e, anchorDate)}
+                onPointerMove={handleColumnPointerMove}
+                onPointerUp={handleColumnPointerUp}
+                style={{ height: `${GRID_HEIGHT_PX}px` }}
+                className="relative select-none bg-white cursor-crosshair"
+              >
+                {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
+                  <div
+                    key={slotIdx}
+                    style={{ height: `${SLOT_HEIGHT_PX}px` }}
+                    className={cn(
+                      "border-b transition-colors hover:bg-accent/35",
+                      slotIdx % 2 === 1 ? "border-border" : "border-border/40"
+                    )}
+                  />
+                ))}
+
+                {activeDaySessions.length === 0 && !dragSelection && (
+                  <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs text-muted-foreground sm:text-sm">
+                    {vi.schedule.emptyDaySessions}
+                  </div>
+                )}
+
+                {renderDragOverlay(anchorDate)}
+                {renderDayColumnSessions(activeDaySessions)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CHẾ ĐỘ TUẦN */}
+      {mode === "week" && (
+        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
+          <div className="overflow-x-auto">
+            <div className="min-w-[820px]">
+              {/* Hàng tiêu đề 7 ngày trong tuần */}
+              <div className="grid grid-cols-[68px_repeat(7,minmax(0,1fr))] border-b border-border bg-white">
+                <div className="border-r border-border" />
+                {weekDays.map((day, idx) => (
+                  <button
+                    key={day.dateKey}
+                    type="button"
+                    onClick={() => {
+                      setAnchorDate(day.dateKey);
+                      setMode("day");
+                    }}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 border-r border-border py-3 text-xs font-semibold transition-colors last:border-r-0 hover:bg-accent/50 cursor-pointer",
+                      day.isToday ? "bg-accent/60 text-[#0297DE]" : "text-muted-foreground"
+                    )}
+                  >
+                    <span>{vi.schedule.weekdays[idx]}</span>
                     <span
                       className={cn(
-                        "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold",
-                        day.isToday && "bg-primary text-primary-foreground"
+                        "inline-flex h-6 w-6 items-center justify-center rounded-full font-bold tabular-nums",
+                        day.isToday
+                          ? "bg-[#0297DE] text-white shadow-2xs"
+                          : "text-foreground"
                       )}
                     >
                       {day.dayNumber}
                     </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Lưới giờ 7 cột */}
+              <div className="max-h-[68vh] overflow-y-auto">
+                <div className="grid grid-cols-[68px_repeat(7,minmax(0,1fr))]">
+                  {/* Cột mốc giờ */}
+                  <div
+                    style={{ height: `${GRID_HEIGHT_PX}px` }}
+                    className="relative select-none border-r border-border bg-white"
+                  >
+                    {HOURS.slice(0, -1).map((hour, idx) => (
+                      <div
+                        key={hour}
+                        style={{ top: `${idx * SLOT_HEIGHT_PX * 2}px` }}
+                        className="absolute inset-x-0 -translate-y-2 pr-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums"
+                      >
+                        {String(hour).padStart(2, "0")}:00
+                      </div>
+                    ))}
                   </div>
 
-                  {daySessions.length === 0 ? (
-                    <p className="py-3 text-center text-xs text-muted-foreground">—</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {daySessions.map((s) => {
-                        const hasConflict = conflictSessionIds.has(s.id);
-                        return (
-                          <Link
-                            key={s.id}
-                            href={`/bookings/${s.bookingId}`}
-                            className={cn(
-                              "block rounded-lg border p-2 text-xs transition-colors",
-                              hasConflict
-                                ? "border-amber-400 bg-amber-50/90 hover:bg-amber-100/80"
-                                : "bg-primary/5 hover:bg-primary/10"
-                            )}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <p
-                                className={cn(
-                                  "font-bold",
-                                  hasConflict ? "text-amber-800" : "text-primary"
-                                )}
-                              >
-                                {formatTimeVN(s.startIso)} – {formatTimeVN(s.endIso)}
-                              </p>
-                              {hasConflict && (
-                                <AlertTriangle
-                                  className="h-3.5 w-3.5 shrink-0 text-amber-600"
-                                  aria-label={vi.schedule.conflictAria}
-                                />
-                              )}
-                            </div>
-                            <p className="mt-0.5 line-clamp-1 font-semibold">{s.bookingTitle}</p>
-                            <p className="text-muted-foreground">{s.clientName}</p>
-                            {s.location && (
-                              <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                                <MapPin className="h-3 w-3 shrink-0" />
-                                <span className="truncate">{s.location}</span>
-                              </p>
-                            )}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="p-2 sm:p-4">
-            <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-muted-foreground pb-2">
-              {vi.schedule.weekdays.map((wd) => (
-                <div key={wd}>{wd}</div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {monthCells.map((cell) => {
-                const daySessions = sessionsByDay.get(cell.dateKey) ?? [];
-                return (
-                  <div
-                    key={cell.dateKey}
-                    className={cn(
-                      "min-h-20.5 rounded-md border p-1.5 text-xs",
-                      !cell.inCurrentMonth && "bg-muted/40 opacity-50",
-                      cell.isToday && "border-primary bg-primary/5"
-                    )}
-                  >
-                    <div className="mb-1 flex justify-between">
-                      <span
+                  {/* 7 cột ngày */}
+                  {weekDays.map((day) => {
+                    const daySessions = sessionsByDay.get(day.dateKey) ?? [];
+                    return (
+                      <div
+                        key={day.dateKey}
+                        onPointerDown={(e) => handleColumnPointerDown(e, day.dateKey)}
+                        onPointerMove={handleColumnPointerMove}
+                        onPointerUp={handleColumnPointerUp}
+                        style={{ height: `${GRID_HEIGHT_PX}px` }}
                         className={cn(
-                          "font-semibold",
-                          cell.isToday && "text-primary"
+                          "relative select-none border-r border-border last:border-r-0 cursor-crosshair",
+                          day.isToday ? "bg-accent/35" : "bg-white"
                         )}
                       >
-                        {cell.dayNumber}
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      {daySessions.map((s) => {
-                        const hasConflict = conflictSessionIds.has(s.id);
-                        return (
-                          <Link
-                            key={s.id}
-                            href={`/bookings/${s.bookingId}`}
+                        {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
+                          <div
+                            key={slotIdx}
+                            style={{ height: `${SLOT_HEIGHT_PX}px` }}
                             className={cn(
-                              "block truncate rounded px-1.5 py-0.5 text-xs font-medium hover:opacity-90",
-                              hasConflict
-                                ? "bg-amber-600 text-white"
-                                : "bg-primary text-primary-foreground"
+                              "border-b transition-colors hover:bg-accent/40",
+                              slotIdx % 2 === 1 ? "border-border" : "border-border/40"
                             )}
-                            title={`${hasConflict ? vi.schedule.conflictTitlePrefix : ""}${formatTimeVN(s.startIso)} ${s.bookingTitle} - ${s.clientName}`}
-                          >
-                            {formatTimeVN(s.startIso)} {s.clientName}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+                          />
+                        ))}
+
+                        {renderDragOverlay(day.dateKey)}
+                        {renderDayColumnSessions(daySessions, true)}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
-      {/* Danh sách chi tiết các ca chụp để dễ bấm trên điện thoại */}
-      <div className="space-y-2 pt-2">
-        {sessions.slice(0, 10).map((s) => {
-          const hasConflict = conflictSessionIds.has(s.id);
-          return (
-            <Link key={s.id} href={`/bookings/${s.bookingId}`} className="block">
-              <Card
-                className={cn(
-                  "hover:border-primary/40",
-                  hasConflict && "border-amber-400 bg-amber-50/40"
-                )}
+      {/* CHẾ ĐỘ THÁNG */}
+      {mode === "month" && (
+        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
+          <div className="grid grid-cols-7 border-b border-border bg-white text-xs font-bold text-muted-foreground">
+            {vi.schedule.weekdays.map((wd) => (
+              <div
+                key={wd}
+                className="border-r border-border px-3 py-2.5 text-left last:border-r-0"
               >
-                <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                  <div>
-                    <span className="font-semibold text-primary">
-                      {formatDateVN(s.startIso)} ({formatTimeVN(s.startIso)} –{" "}
-                      {formatTimeVN(s.endIso)})
+                {wd}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7">
+            {monthCells.map((cell) => {
+              const daySessions = sessionsByDay.get(cell.dateKey) ?? [];
+              return (
+                <div
+                  key={cell.dateKey}
+                  onClick={() => {
+                    setAnchorDate(cell.dateKey);
+                    setMode("day");
+                  }}
+                  className={cn(
+                    "min-h-24 border-b border-r border-border p-2 text-xs transition-colors last:border-r-0 hover:bg-accent/40 cursor-pointer sm:min-h-32 sm:p-2.5",
+                    !cell.inCurrentMonth && "bg-muted/40 text-muted-foreground/50",
+                    cell.isToday && "bg-accent/50"
+                  )}
+                >
+                  <div className="mb-1.5 flex justify-end">
+                    <span
+                      className={cn(
+                        "inline-flex h-6 w-6 items-center justify-center rounded-full font-semibold tabular-nums",
+                        cell.isToday
+                          ? "bg-[#0297DE] text-white font-bold shadow-2xs"
+                          : cell.inCurrentMonth
+                          ? "text-foreground"
+                          : "text-muted-foreground/50"
+                      )}
+                    >
+                      {cell.dayNumber}
                     </span>
-                    <span className="mx-2 font-medium">{s.bookingTitle}</span>
-                    <span className="text-muted-foreground">• {s.clientName}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {hasConflict && (
-                      <Badge variant="outline" className="border-amber-400 bg-amber-100 text-amber-900">
-                        {vi.schedule.conflictBadge}
-                      </Badge>
-                    )}
-                    <BookingStatusBadge status={s.bookingStatus} />
+
+                  <div className="space-y-1">
+                    {daySessions.map((s) => {
+                      const hasConflict = conflictSessionIds.has(s.id);
+                      return (
+                        <Link
+                          key={s.id}
+                          href={`/bookings/${s.bookingId}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className={cn(
+                            "block truncate rounded-md px-2 py-1 text-[11px] font-semibold transition-opacity hover:opacity-90",
+                            hasConflict
+                              ? "bg-amber-600 text-white"
+                              : "bg-[#0297DE] text-white"
+                          )}
+                          title={`${hasConflict ? vi.schedule.conflictTitlePrefix : ""}${formatTimeVN(s.startIso)} ${s.bookingTitle} - ${s.clientName}`}
+                        >
+                          {formatTimeVN(s.startIso)} {s.clientName}
+                        </Link>
+                      );
+                    })}
                   </div>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

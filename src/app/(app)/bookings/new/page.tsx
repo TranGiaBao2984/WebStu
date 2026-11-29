@@ -5,22 +5,27 @@ import { NewBookingForm } from "@/components/bookings/new-booking-form";
 export default async function NewBookingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ clientId?: string }>;
+  searchParams: Promise<{
+    clientId?: string;
+    date?: string;
+    startTime?: string;
+    endTime?: string;
+  }>;
 }) {
-  const [{ clientId }, clients, packages] = await Promise.all([
+  const [{ clientId, date, startTime, endTime }, clients, packages] = await Promise.all([
     searchParams,
     listSimpleClients(),
     listServicePackages(),
   ]);
 
-  const validClientId =
-    clientId && clients.some((c) => c.id === clientId) ? clientId : undefined;
-
   return (
     <NewBookingForm
       clients={clients}
       packages={packages}
-      defaultClientId={validClientId}
+      defaultClientId={clientId}
+      defaultDate={date}
+      defaultStartTime={startTime}
+      defaultEndTime={endTime}
     />
   );
 }
