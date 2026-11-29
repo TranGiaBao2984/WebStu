@@ -21,9 +21,11 @@ const START_HOUR = 6;
 const END_HOUR = 22;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
 const TOTAL_SLOTS = TOTAL_HOURS * 2; // 30 phút mỗi slot
-const SLOT_HEIGHT_PX = 32; // 64px / giờ
-const TOP_PAD_PX = 20; // Khoảng đệm trên để nhãn 06:00 không bị mép khung cuộn che
-const BOTTOM_PAD_PX = 16;
+const SLOT_HEIGHT_PX = 48; // 96px / giờ – ô bấm to, thoáng, chia hết cho 8
+const HOUR_HEIGHT_PX = SLOT_HEIGHT_PX * 2;
+const TOP_PAD_PX = 24; // Đệm trên để nhãn 06:00 không bị mép khung che (đối xứng với đệm dưới)
+const BOTTOM_PAD_PX = 24; // Đệm dưới để nhãn 22:00 không bị cắt
+const EVENT_GAP_PX = 4; // Khoảng hở đều 4 phía giữa ca chụp / vùng kéo chọn và đường kẻ
 const GRID_HEIGHT_PX = TOTAL_SLOTS * SLOT_HEIGHT_PX;
 const CONTAINER_HEIGHT_PX = TOP_PAD_PX + GRID_HEIGHT_PX + BOTTOM_PAD_PX;
 
@@ -241,16 +243,19 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
   const renderHourAxis = () => (
     <div
       style={{ height: `${CONTAINER_HEIGHT_PX}px` }}
-      className="relative select-none border-r border-slate-300 bg-white"
+      className="sticky left-0 z-25 select-none border-r border-border bg-white"
     >
       {HOURS.map((hour, idx) => (
         <div
           key={hour}
-          style={{ top: `${TOP_PAD_PX + idx * SLOT_HEIGHT_PX * 2}px` }}
-          className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-1.5 pr-2 font-mono text-xs font-semibold text-slate-600 tabular-nums"
+          style={{ top: `${TOP_PAD_PX + idx * HOUR_HEIGHT_PX}px` }}
+          className="absolute inset-x-0 flex h-5 -translate-y-1/2 items-center justify-end"
         >
-          <span>{String(hour).padStart(2, "0")}:00</span>
-          <span className="h-[1.5px] w-1.5 bg-slate-400" />
+          <span className="pr-2 font-mono text-xs font-semibold leading-none text-slate-600 tabular-nums">
+            {String(hour).padStart(2, "0")}:00
+          </span>
+          {/* Vạch xanh đè lên viền phải của trục để nối liền với đường kẻ trong lưới */}
+          <span className="-mr-px h-0.5 w-3 shrink-0 bg-[#0297DE]" />
         </div>
       ))}
     </div>
@@ -258,25 +263,30 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
   const renderGridSlots = () => (
     <>
-      {/* Đường ngang đậm tại mốc 06:00 */}
-      <div
-        style={{ top: `${TOP_PAD_PX}px` }}
-        className="pointer-events-none absolute inset-x-0 h-[1.5px] bg-slate-300"
-      />
-      {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => {
-        const isFullHourEnd = slotIdx % 2 === 1;
+      {/* Ô bấm 30 phút – không có viền, chỉ để hover & nhận click */}
+      {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
+        <div
+          key={`slot-${slotIdx}`}
+          style={{
+            top: `${TOP_PAD_PX + slotIdx * SLOT_HEIGHT_PX}px`,
+            height: `${SLOT_HEIGHT_PX}px`,
+          }}
+          className="absolute inset-x-0 transition-colors hover:bg-accent/50"
+        />
+      ))}
+
+      {/* Đường kẻ ngang: vẽ riêng, đúng tâm mốc giờ. Giờ chẵn = đậm #0297DE, nửa giờ = mảnh nhạt.
+          -right-px để đường kẻ đè qua viền dọc, không bị đứt ở ranh giới cột. */}
+      {Array.from({ length: TOTAL_SLOTS + 1 }).map((_, lineIdx) => {
+        const isFullHour = lineIdx % 2 === 0;
+        const y = TOP_PAD_PX + lineIdx * SLOT_HEIGHT_PX;
         return (
           <div
-            key={slotIdx}
-            style={{
-              top: `${TOP_PAD_PX + slotIdx * SLOT_HEIGHT_PX}px`,
-              height: `${SLOT_HEIGHT_PX}px`,
-            }}
+            key={`line-${lineIdx}`}
+            style={{ top: `${isFullHour ? y - 1 : y}px` }}
             className={cn(
-              "absolute inset-x-0 transition-colors hover:bg-accent/40",
-              isFullHourEnd
-                ? "border-b-[1.5px] border-slate-300"
-                : "border-b border-slate-200/60"
+              "pointer-events-none absolute -right-px left-0 z-1",
+              isFullHour ? "h-0.5 bg-[#0297DE]" : "h-px bg-slate-200"
             )}
           />
         );
@@ -294,16 +304,15 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
         ? Math.min(END_HOUR * 60, startMins + 60)
         : START_HOUR * 60 + (maxSlot + 1) * 30;
 
-    const topPx = TOP_PAD_PX + minSlot * SLOT_HEIGHT_PX;
-    const heightPx = Math.max(
-      SLOT_HEIGHT_PX,
-      ((endMins - startMins) / 30) * SLOT_HEIGHT_PX
-    );
+    const topPx = TOP_PAD_PX + minSlot * SLOT_HEIGHT_PX + EVENT_GAP_PX;
+    const heightPx =
+      Math.max(SLOT_HEIGHT_PX, ((endMins - startMins) / 30) * SLOT_HEIGHT_PX) -
+      EVENT_GAP_PX * 2;
 
     return (
       <div
         style={{ top: `${topPx}px`, height: `${heightPx}px` }}
-        className="pointer-events-none absolute inset-x-1.5 z-20 flex flex-col justify-between rounded-xl border-2 border-dashed border-[#0297DE] bg-[#0297DE]/15 px-2.5 py-1.5 text-xs font-bold text-[#0297DE] shadow-2xs"
+        className="pointer-events-none absolute inset-x-1 z-20 flex flex-col justify-between overflow-hidden rounded-xl border-2 border-dashed border-[#0297DE] bg-[#0297DE]/15 px-2.5 py-1 text-xs font-bold text-[#0297DE] shadow-2xs"
       >
         <span className="tabular-nums">
           {formatMinutesToTime(startMins)} – {formatMinutesToTime(endMins)}
@@ -322,8 +331,10 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
       const clampedStart = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - 30, startMins));
       const clampedEnd = Math.max(clampedStart + 30, Math.min(END_HOUR * 60, endMins));
 
-      const topPx = TOP_PAD_PX + ((clampedStart - START_HOUR * 60) / 30) * SLOT_HEIGHT_PX + 2;
-      const heightPx = Math.max(30, ((clampedEnd - clampedStart) / 30) * SLOT_HEIGHT_PX - 4);
+      const topPx =
+        TOP_PAD_PX + ((clampedStart - START_HOUR * 60) / 30) * SLOT_HEIGHT_PX + EVENT_GAP_PX;
+      const heightPx =
+        ((clampedEnd - clampedStart) / 30) * SLOT_HEIGHT_PX - EVENT_GAP_PX * 2;
       const hasConflict = conflictSessionIds.has(s.id);
 
       return (
@@ -333,7 +344,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           onPointerDown={(e) => e.stopPropagation()}
           style={{ top: `${topPx}px`, height: `${heightPx}px` }}
           className={cn(
-            "absolute inset-x-1.5 z-10 overflow-hidden rounded-xl border px-2.5 py-1.5 text-xs shadow-2xs transition-all hover:z-20 hover:shadow-md",
+            "absolute inset-x-1 z-10 overflow-hidden rounded-xl border px-2.5 py-1 text-xs shadow-2xs transition-all hover:z-20 hover:shadow-md",
             hasConflict
               ? "border-amber-400 bg-amber-50 text-amber-950 hover:border-amber-500"
               : "border-[#0297DE]/35 bg-[#e6f5fd] text-foreground hover:border-[#0297DE] hover:bg-[#d8effc]"
@@ -486,7 +497,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
       {mode === "day" && (
         <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
           {/* Header Ngày */}
-          <div className="flex items-center justify-between gap-3 border-b border-slate-300 bg-white px-4 py-4 sm:px-6">
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-4 py-4 sm:px-6">
             <div className="flex items-center gap-3.5">
               <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-accent text-[#0297DE]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">
@@ -521,8 +532,8 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           </div>
 
           {/* Trục giờ 06:00 - 22:00 */}
-          <div className="max-h-[68vh] overflow-y-auto">
-            <div className="grid grid-cols-[68px_1fr] sm:grid-cols-[78px_1fr]">
+          <div className="max-h-[70vh] overflow-y-auto">
+            <div className="grid grid-cols-[72px_1fr]">
               {renderHourAxis()}
 
               {/* Vùng kéo dọc chọn giờ */}
@@ -536,7 +547,11 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                 {renderGridSlots()}
 
                 {activeDaySessions.length === 0 && !dragSelection && (
-                  <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs text-muted-foreground sm:text-sm">
+                  <div
+                    // Đặt giữa ô 08:30–09:00 (nằm sẵn trong vùng nhìn thấy, không bị đường kẻ cắt ngang)
+                    style={{ top: `${TOP_PAD_PX + SLOT_HEIGHT_PX * 5.5}px` }}
+                    className="pointer-events-none absolute inset-x-0 z-2 -translate-y-1/2 text-center text-xs text-muted-foreground sm:text-sm"
+                  >
                     {vi.schedule.emptyDaySessions}
                   </div>
                 )}
@@ -552,11 +567,13 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
       {/* CHẾ ĐỘ TUẦN */}
       {mode === "week" && (
         <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
-          <div className="overflow-x-auto">
-            <div className="min-w-[820px]">
-              {/* Hàng tiêu đề 7 ngày trong tuần */}
-              <div className="grid grid-cols-[74px_repeat(7,minmax(0,1fr))] border-b border-slate-300 bg-white">
-                <div className="border-r border-slate-300" />
+          {/* MỘT khung cuộn duy nhất cho cả tiêu đề lẫn lưới giờ:
+              thanh cuộn dọc chiếm chỗ như nhau ở cả hai nên các cột luôn thẳng hàng tuyệt đối. */}
+          <div className="max-h-[70vh] overflow-auto scrollbar-gutter-stable">
+            <div className="min-w-215">
+              {/* Hàng tiêu đề 7 ngày – dính ở đầu khung khi cuộn dọc */}
+              <div className="sticky top-0 z-30 grid grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-border bg-white">
+                <div className="sticky left-0 z-10 border-r border-border bg-white" />
                 {weekDays.map((day, idx) => (
                   <button
                     key={day.dateKey}
@@ -566,14 +583,14 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                       setMode("day");
                     }}
                     className={cn(
-                      "flex items-center justify-center gap-1.5 border-r border-border py-3 text-xs font-semibold transition-colors last:border-r-0 hover:bg-accent/50 cursor-pointer",
-                      day.isToday ? "bg-accent/60 text-[#0297DE]" : "text-muted-foreground"
+                      "flex h-14 items-center justify-center gap-2 whitespace-nowrap border-r border-border text-xs font-semibold transition-colors last:border-r-0 hover:bg-accent/50 cursor-pointer",
+                      day.isToday ? "bg-accent/60 text-[#0297DE]" : "bg-white text-muted-foreground"
                     )}
                   >
-                    <span>{vi.schedule.weekdays[idx]}</span>
+                    <span className="tabular-nums">{vi.schedule.weekdays[idx]}</span>
                     <span
                       className={cn(
-                        "inline-flex h-6 w-6 items-center justify-center rounded-full font-bold tabular-nums",
+                        "inline-flex h-7 w-7 items-center justify-center rounded-full font-bold tabular-nums",
                         day.isToday
                           ? "bg-[#0297DE] text-white shadow-2xs"
                           : "text-foreground"
@@ -585,33 +602,31 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                 ))}
               </div>
 
-              {/* Lưới giờ 7 cột */}
-              <div className="max-h-[68vh] overflow-y-auto">
-                <div className="grid grid-cols-[74px_repeat(7,minmax(0,1fr))]">
-                  {renderHourAxis()}
+              {/* Lưới giờ 7 cột – dùng đúng cùng grid template với hàng tiêu đề */}
+              <div className="grid grid-cols-[72px_repeat(7,minmax(0,1fr))]">
+                {renderHourAxis()}
 
-                  {/* 7 cột ngày */}
-                  {weekDays.map((day) => {
-                    const daySessions = sessionsByDay.get(day.dateKey) ?? [];
-                    return (
-                      <div
-                        key={day.dateKey}
-                        onPointerDown={(e) => handleColumnPointerDown(e, day.dateKey)}
-                        onPointerMove={handleColumnPointerMove}
-                        onPointerUp={handleColumnPointerUp}
-                        style={{ height: `${CONTAINER_HEIGHT_PX}px` }}
-                        className={cn(
-                          "relative select-none border-r border-border last:border-r-0 cursor-crosshair",
-                          day.isToday ? "bg-accent/35" : "bg-white"
-                        )}
-                      >
-                        {renderGridSlots()}
-                        {renderDragOverlay(day.dateKey)}
-                        {renderDayColumnSessions(daySessions, true)}
-                      </div>
-                    );
-                  })}
-                </div>
+                {/* 7 cột ngày */}
+                {weekDays.map((day) => {
+                  const daySessions = sessionsByDay.get(day.dateKey) ?? [];
+                  return (
+                    <div
+                      key={day.dateKey}
+                      onPointerDown={(e) => handleColumnPointerDown(e, day.dateKey)}
+                      onPointerMove={handleColumnPointerMove}
+                      onPointerUp={handleColumnPointerUp}
+                      style={{ height: `${CONTAINER_HEIGHT_PX}px` }}
+                      className={cn(
+                        "relative select-none border-r border-border last:border-r-0 cursor-crosshair",
+                        day.isToday ? "bg-accent/35" : "bg-white"
+                      )}
+                    >
+                      {renderGridSlots()}
+                      {renderDragOverlay(day.dateKey)}
+                      {renderDayColumnSessions(daySessions, true)}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -625,16 +640,18 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
             {vi.schedule.weekdays.map((wd) => (
               <div
                 key={wd}
-                className="border-r border-border px-3 py-2.5 text-left last:border-r-0"
+                className="flex justify-end border-r border-border px-2 py-2.5 last:border-r-0 sm:px-2.5"
               >
-                {wd}
+                <span className="inline-flex min-w-6 justify-center whitespace-nowrap">{wd}</span>
               </div>
             ))}
           </div>
 
           <div className="grid grid-cols-7">
-            {monthCells.map((cell) => {
+            {monthCells.map((cell, cellIdx) => {
               const daySessions = sessionsByDay.get(cell.dateKey) ?? [];
+              const isLastCol = cellIdx % 7 === 6;
+              const isLastRow = cellIdx >= monthCells.length - 7;
               return (
                 <div
                   key={cell.dateKey}
@@ -643,7 +660,9 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                     setMode("day");
                   }}
                   className={cn(
-                    "min-h-24 border-b border-r border-border p-2 text-xs transition-colors last:border-r-0 hover:bg-accent/40 cursor-pointer sm:min-h-32 sm:p-2.5",
+                    "min-h-24 border-b border-r border-border p-2 text-xs transition-colors hover:bg-accent/40 cursor-pointer sm:min-h-32 sm:p-2.5",
+                    isLastCol && "border-r-0",
+                    isLastRow && "border-b-0",
                     !cell.inCurrentMonth && "bg-muted/40 text-muted-foreground/50",
                     cell.isToday && "bg-accent/50"
                   )}
