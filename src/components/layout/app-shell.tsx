@@ -36,6 +36,7 @@ const NAV_GROUPS = [
       { href: "/bookings", label: vi.appShell.navGroups.bookings },
       { href: "/albums", label: vi.appShell.navGroups.albums },
       { href: "/clients", label: vi.appShell.navGroups.clients },
+      { href: "/models", label: vi.models.navLabel, icon: Sparkles },
     ],
   },
   {
