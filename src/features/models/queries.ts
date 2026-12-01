@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { vi } from "@/i18n/vi";
 
@@ -20,10 +21,10 @@ export interface StudioModelStyleItem {
   sort_order: number;
 }
 
-export async function listStudioModels(): Promise<{
+export const listStudioModels = cache(async (): Promise<{
   models: StudioModelItem[];
   tableMissing: boolean;
-}> {
+}> => {
   const supabase = await createClient();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,12 +59,12 @@ export async function listStudioModels(): Promise<{
   }));
 
   return { models, tableMissing: false };
-}
+});
 
-export async function listStudioModelStyles(): Promise<{
+export const listStudioModelStyles = cache(async (): Promise<{
   styles: StudioModelStyleItem[];
   stylesTableMissing: boolean;
-}> {
+}> => {
   const supabase = await createClient();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,7 +93,6 @@ export async function listStudioModelStyles(): Promise<{
     throw new Error(error.message);
   }
 
-  // Nếu bảng mới tạo và chưa có dòng nào, tự động nạp 8 phong cách mặc định để user có thể Sửa/Xóa ngay
   if (!data || data.length === 0) {
     const seedRows = vi.models.presetStyles.map((name, idx) => ({
       name,
@@ -127,4 +127,4 @@ export async function listStudioModelStyles(): Promise<{
   );
 
   return { styles, stylesTableMissing: false };
-}
+});

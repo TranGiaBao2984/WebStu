@@ -1,6 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -30,6 +39,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { compressImageFiles } from "@/lib/image-compress";
 import {
   createModelAction,
   updateModelAction,
@@ -54,12 +64,227 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 type SortKey = "newest" | "updated" | "name_asc" | "most_photos";
+const PAGE_BATCH_SIZE = 24;
 
 function getModelPhotos(m: StudioModelItem): string[] {
   return Array.from(
     new Set([m.avatar_url, ...(m.gallery_urls ?? [])].filter((u): u is string => Boolean(u)))
   );
 }
+
+/**
+ * Ảnh chân dung tối ưu: ưu tiên tải sớm cho 4 thẻ đầu tiên, lazy-load thẻ bên dưới,
+ * giải mã bất đồng bộ và hiển thị shimmer mượt khi đang tải.
+ */
+function ModelPortraitImage({
+  src,
+  alt,
+  priority = false,
+  className,
+}: {
+  src: string;
+  alt: string;
+  priority?: boolean;
+  className?: string;
+}) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <div className="relative h-full w-full bg-muted/60">
+      {!loaded && (
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/80 via-accent/40 to-muted/80" />
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        onLoad={() => setLoaded(true)}
+        className={cn(
+          "h-full w-full object-cover transition-all duration-300",
+          loaded ? "opacity-100" : "opacity-0",
+          className
+        )}
+      />
+    </div>
+  );
+}
+
+interface ModelGridCardProps {
+  model: StudioModelItem;
+  priority: boolean;
+  isChecked: boolean;
+  isPending: boolean;
+  copiedPhoneId: string | null;
+  onOpenDetail: (id: string) => void;
+  onToggleSelect: (id: string) => void;
+  onOpenLightbox: (model: StudioModelItem, index: number) => void;
+  onOpenEdit: (model: StudioModelItem) => void;
+  onDelete: (model: StudioModelItem) => void;
+  onCopyPhone: (model: StudioModelItem) => void;
+}
+
+const ModelGridCard = memo(function ModelGridCard({
+  model,
+  priority,
+  isChecked,
+  isPending,
+  copiedPhoneId,
+  onOpenDetail,
+  onToggleSelect,
+  onOpenLightbox,
+  onOpenEdit,
+  onDelete,
+  onCopyPhone,
+}: ModelGridCardProps) {
+  const modelPhotos = useMemo(() => getModelPhotos(model), [model]);
+  const cover = modelPhotos[0];
+
+  return (
+    <Card
+      onClick={() => onOpenDetail(model.id)}
+      className={cn(
+        "group cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-2xs transition-all hover:border-[#0297DE]/60 hover:shadow-md",
+        isChecked ? "border-[#0297DE] ring-2 ring-[#0297DE]/20" : "border-border"
+      )}
+    >
+      <div className="relative aspect-[3/4] w-full overflow-hidden bg-accent/40">
+        {cover ? (
+          <ModelPortraitImage
+            src={cover}
+            alt={model.name}
+            priority={priority}
+            className="group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
+            <ImagePlus className="h-8 w-8 text-[#0297DE]/50" />
+            <span className="text-xs">Chưa có ảnh mẫu</span>
+          </div>
+        )}
+
+        <div onClick={(e) => e.stopPropagation()} className="absolute left-2.5 top-2.5">
+          <input
+            type="checkbox"
+            checked={isChecked}
+            onChange={() => onToggleSelect(model.id)}
+            aria-label={`Chọn ${model.name}`}
+            className="h-4 w-4 rounded border-border accent-[#0297DE] shadow-xs cursor-pointer"
+          />
+        </div>
+
+        {modelPhotos.length > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenLightbox(model, 0);
+            }}
+            className="absolute bottom-2.5 right-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-2xs hover:bg-black/85 cursor-pointer"
+          >
+            {vi.models.card.photoCount(modelPhotos.length)}
+          </button>
+        )}
+
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-xl bg-white/95 p-1 shadow-xs backdrop-blur-2xs"
+        >
+          <button
+            type="button"
+            onClick={() => onOpenDetail(model.id)}
+            title={vi.models.card.viewDetail}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+          >
+            <Eye className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenEdit(model)}
+            title={vi.common.edit}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => onDelete(model)}
+            title={vi.common.delete}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <CardContent className="space-y-2.5 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="truncate text-base font-bold text-foreground group-hover:text-[#0297DE]">
+            {model.name}
+          </h3>
+          {model.social_link && (
+            <a
+              href={model.social_link}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[11px] font-semibold text-[#0297DE] hover:underline"
+            >
+              <span>{vi.models.card.openProfile}</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+        </div>
+
+        {model.phone && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground">
+              <Phone className="h-3.5 w-3.5 text-[#0297DE]" />
+              <span>{model.phone}</span>
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopyPhone(model);
+              }}
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+            >
+              {copiedPhoneId === model.id ? (
+                <Check className="h-3 w-3 text-emerald-600" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+            </button>
+          </div>
+        )}
+
+        {model.styles.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {model.styles.map((st) => (
+              <Badge
+                key={st}
+                variant="outline"
+                className="border-[#0297DE]/30 bg-accent/60 text-[11px] font-semibold text-[#0297DE]"
+              >
+                {st}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        {model.notes && (
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {model.notes}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+});
 
 export function ModelsClient({
   initialModels,
@@ -77,12 +302,15 @@ export function ModelsClient({
   const { confirm } = useConfirm();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const quickDetailFileRef = useRef<HTMLInputElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [sortBy, setSortBy] = useState<SortKey>("newest");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [selectedStyle, setSelectedStyle] = useState<string>("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
 
   // Form Create / Edit / Duplicate states
   const [showForm, setShowForm] = useState(false);
@@ -160,7 +388,7 @@ export function ModelsClient({
 
   // Lọc và sắp xếp tức thì trên Client
   const filteredModels = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const list = initialModels.filter((m) => {
       if (activeSelectedStyle !== "all" && !m.styles.includes(activeSelectedStyle)) {
         return false;
@@ -186,7 +414,45 @@ export function ModelsClient({
       }
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [initialModels, search, activeSelectedStyle, sortBy]);
+  }, [initialModels, deferredSearch, activeSelectedStyle, sortBy]);
+
+  const visibleModels = useMemo(
+    () => filteredModels.slice(0, visibleCount),
+    [filteredModels, visibleCount]
+  );
+
+  // Tự động nạp thêm thẻ khi cuộn xuống gần cuối trang
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || visibleCount >= filteredModels.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(filteredModels.length, prev + PAGE_BATCH_SIZE));
+        }
+      },
+      { rootMargin: "320px" }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [filteredModels.length, visibleCount]);
+
+  // Tải trước ảnh kế tiếp và ảnh trước đó trong Lightbox để bấm chuyển ảnh 0ms
+  useEffect(() => {
+    if (!lightbox) return;
+    const gallery = getModelPhotos(lightbox.model);
+    if (gallery.length <= 1) return;
+
+    const nextIdx = (lightbox.index + 1) % gallery.length;
+    const prevIdx = (lightbox.index - 1 + gallery.length) % gallery.length;
+
+    const preloadNext = new Image();
+    preloadNext.src = gallery[nextIdx];
+    const preloadPrev = new Image();
+    preloadPrev.src = gallery[prevIdx];
+  }, [lightbox]);
 
   const resetForm = () => {
     setName("");
@@ -208,7 +474,7 @@ export function ModelsClient({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const openEditForm = (m: StudioModelItem) => {
+  const openEditForm = useCallback((m: StudioModelItem) => {
     setDetailModelId(null);
     setEditingModel(m);
     setFormMode("edit");
@@ -222,7 +488,7 @@ export function ModelsClient({
     setNotes(m.notes ?? "");
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }, []);
 
   const openDuplicateForm = (m: StudioModelItem) => {
     setDetailModelId(null);
@@ -264,20 +530,30 @@ export function ModelsClient({
     setUrlInput("");
   };
 
+  // Nén sang WebP trước khi upload lên Supabase Storage để tối ưu tốc độ tải trang
   const uploadFilesToStorage = async (files: File[]): Promise<string[]> => {
     const imageFiles = files.filter((f) => f.type.startsWith("image/"));
     if (imageFiles.length === 0) return [];
 
+    const optimizedFiles = await compressImageFiles(imageFiles, {
+      maxDimension: 1400,
+      quality: 0.84,
+    });
+
     const supabase = createClient();
     const uploadedUrls: string[] = [];
 
-    for (const file of imageFiles) {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    for (const file of optimizedFiles) {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "webp";
       const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
       const { error: uploadErr } = await supabase.storage
         .from("models")
-        .upload(filePath, file, { cacheControl: "3600", upsert: false });
+        .upload(filePath, file, {
+          cacheControl: "31536000",
+          contentType: file.type || "image/webp",
+          upsert: false,
+        });
 
       if (uploadErr) {
         throw uploadErr;
@@ -394,27 +670,30 @@ export function ModelsClient({
     });
   };
 
-  const handleDelete = async (m: StudioModelItem) => {
-    const confirmed = await confirm({
-      title: vi.models.deleteTitle,
-      description: vi.models.deleteDesc(m.name),
-      confirmText: vi.models.deleteConfirmBtn,
-      variant: "destructive",
-    });
-    if (!confirmed) return;
+  const handleDelete = useCallback(
+    async (m: StudioModelItem) => {
+      const confirmed = await confirm({
+        title: vi.models.deleteTitle,
+        description: vi.models.deleteDesc(m.name),
+        confirmText: vi.models.deleteConfirmBtn,
+        variant: "destructive",
+      });
+      if (!confirmed) return;
 
-    startTransition(async () => {
-      const res = await deleteModelAction(m.id);
-      if (!res.ok) {
-        toast.error(res.message);
-      } else {
-        if (detailModelId === m.id) setDetailModelId(null);
-        setSelectedIds((prev) => prev.filter((id) => id !== m.id));
-        toast.success(vi.models.deletedToast);
-        router.refresh();
-      }
-    });
-  };
+      startTransition(async () => {
+        const res = await deleteModelAction(m.id);
+        if (!res.ok) {
+          toast.error(res.message);
+        } else {
+          setDetailModelId((prev) => (prev === m.id ? null : prev));
+          setSelectedIds((prev) => prev.filter((id) => id !== m.id));
+          toast.success(vi.models.deletedToast);
+          router.refresh();
+        }
+      });
+    },
+    [confirm, router, toast]
+  );
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
@@ -438,10 +717,6 @@ export function ModelsClient({
       }
     });
   };
-
-  // ============================================================================
-  // STYLE MANAGER CRUD HANDLERS
-  // ============================================================================
 
   const handleCreateStyle = (e: React.FormEvent) => {
     e.preventDefault();
@@ -526,11 +801,11 @@ export function ModelsClient({
     });
   };
 
-  const toggleSelectOne = (id: string) => {
+  const toggleSelectOne = useCallback((id: string) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  };
+  }, []);
 
   const toggleSelectAllFiltered = () => {
     const filteredIds = filteredModels.map((m) => m.id);
@@ -543,17 +818,26 @@ export function ModelsClient({
     }
   };
 
-  const handleCopyPhone = async (model: StudioModelItem) => {
-    if (!model.phone) return;
-    try {
-      await navigator.clipboard.writeText(model.phone);
-      setCopiedPhoneId(model.id);
-      toast.success(vi.models.detail.copiedPhoneToast);
-      setTimeout(() => setCopiedPhoneId(null), 2000);
-    } catch {
-      // Ignore clipboard fallback
-    }
-  };
+  const handleCopyPhone = useCallback(
+    async (model: StudioModelItem) => {
+      if (!model.phone) return;
+      try {
+        await navigator.clipboard.writeText(model.phone);
+        setCopiedPhoneId(model.id);
+        toast.success(vi.models.detail.copiedPhoneToast);
+        setTimeout(() => setCopiedPhoneId(null), 2000);
+      } catch {
+        // Ignore clipboard fallback
+      }
+    },
+    [toast]
+  );
+
+  const handleOpenLightbox = useCallback((model: StudioModelItem, index: number) => {
+    setLightbox({ model, index });
+  }, []);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   return (
     <div className="space-y-6">
@@ -581,7 +865,6 @@ export function ModelsClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Nút mở trình quản lý CRUD phong cách */}
           <Button
             type="button"
             variant="outline"
@@ -592,7 +875,6 @@ export function ModelsClient({
             {vi.models.styleManager.manageBtn}
           </Button>
 
-          {/* Chuyển chế độ Lưới thẻ / Bảng */}
           <div className="inline-flex items-center rounded-xl border border-border bg-white p-1 shadow-2xs">
             <button
               type="button"
@@ -692,7 +974,7 @@ export function ModelsClient({
                 </div>
               </div>
 
-              {/* Khu vực tải ảnh (hỗ trợ kéo thả file) & quản lý thứ tự ảnh */}
+              {/* Khu vực tải ảnh (tự động nén WebP) & quản lý thứ tự ảnh */}
               <div className="space-y-2.5">
                 <Label>{vi.models.fields.photos}</Label>
                 <div
@@ -768,6 +1050,8 @@ export function ModelsClient({
                         <img
                           src={url}
                           alt={`${name || "Mẫu"} ${idx + 1}`}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
 
@@ -957,7 +1241,10 @@ export function ModelsClient({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={() => setSelectedStyle("all")}
+            onClick={() => {
+              setSelectedStyle("all");
+              setVisibleCount(PAGE_BATCH_SIZE);
+            }}
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
               activeSelectedStyle === "all"
@@ -985,7 +1272,10 @@ export function ModelsClient({
               <button
                 key={st}
                 type="button"
-                onClick={() => setSelectedStyle(st)}
+                onClick={() => {
+                  setSelectedStyle(st);
+                  setVisibleCount(PAGE_BATCH_SIZE);
+                }}
                 className={cn(
                   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
                   active
@@ -1010,7 +1300,6 @@ export function ModelsClient({
             );
           })}
 
-          {/* Nút cộng nhanh ngay cuối thanh tag để thêm/sửa/xóa phong cách */}
           <button
             type="button"
             onClick={() => setShowStyleManager(true)}
@@ -1067,160 +1356,43 @@ export function ModelsClient({
           </CardContent>
         </Card>
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {filteredModels.map((model) => {
-            const modelPhotos = getModelPhotos(model);
-            const cover = modelPhotos[0];
-            const isChecked = selectedIds.includes(model.id);
-
-            return (
-              <Card
+        <>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {visibleModels.map((model, idx) => (
+              <ModelGridCard
                 key={model.id}
-                onClick={() => setDetailModelId(model.id)}
-                className={cn(
-                  "group cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-2xs transition-all hover:border-[#0297DE]/60 hover:shadow-md",
-                  isChecked ? "border-[#0297DE] ring-2 ring-[#0297DE]/20" : "border-border"
-                )}
+                model={model}
+                priority={idx < 4}
+                isChecked={selectedSet.has(model.id)}
+                isPending={isPending}
+                copiedPhoneId={copiedPhoneId}
+                onOpenDetail={setDetailModelId}
+                onToggleSelect={toggleSelectOne}
+                onOpenLightbox={handleOpenLightbox}
+                onOpenEdit={openEditForm}
+                onDelete={handleDelete}
+                onCopyPhone={handleCopyPhone}
+              />
+            ))}
+          </div>
+
+          {visibleCount < filteredModels.length && (
+            <div ref={loadMoreRef} className="flex justify-center pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  setVisibleCount((prev) =>
+                    Math.min(filteredModels.length, prev + PAGE_BATCH_SIZE)
+                  )
+                }
+                className="rounded-xl bg-white text-xs font-semibold text-[#0297DE] hover:bg-accent"
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-accent/40">
-                  {cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={cover}
-                      alt={model.name}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                      <ImagePlus className="h-8 w-8 text-[#0297DE]/50" />
-                      <span className="text-xs">Chưa có ảnh mẫu</span>
-                    </div>
-                  )}
-
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute left-2.5 top-2.5"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleSelectOne(model.id)}
-                      aria-label={`Chọn ${model.name}`}
-                      className="h-4 w-4 rounded border-border accent-[#0297DE] shadow-xs cursor-pointer"
-                    />
-                  </div>
-
-                  {modelPhotos.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLightbox({ model, index: 0 });
-                      }}
-                      className="absolute bottom-2.5 right-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-2xs hover:bg-black/85 cursor-pointer"
-                    >
-                      {vi.models.card.photoCount(modelPhotos.length)}
-                    </button>
-                  )}
-
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-xl bg-white/95 p-1 shadow-xs backdrop-blur-2xs"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setDetailModelId(model.id)}
-                      title={vi.models.card.viewDetail}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(model)}
-                      title={vi.common.edit}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleDelete(model)}
-                      title={vi.common.delete}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <CardContent className="space-y-2.5 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="truncate text-base font-bold text-foreground group-hover:text-[#0297DE]">
-                      {model.name}
-                    </h3>
-                    {model.social_link && (
-                      <a
-                        href={model.social_link}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[11px] font-semibold text-[#0297DE] hover:underline"
-                      >
-                        <span>{vi.models.card.openProfile}</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
-
-                  {model.phone && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground">
-                        <Phone className="h-3.5 w-3.5 text-[#0297DE]" />
-                        <span>{model.phone}</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleCopyPhone(model);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
-                      >
-                        {copiedPhoneId === model.id ? (
-                          <Check className="h-3 w-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                      </button>
-                    </div>
-                  )}
-
-                  {model.styles.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {model.styles.map((st) => (
-                        <Badge
-                          key={st}
-                          variant="outline"
-                          className="border-[#0297DE]/30 bg-accent/60 text-[11px] font-semibold text-[#0297DE]"
-                        >
-                          {st}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-
-                  {model.notes && (
-                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                      {model.notes}
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                Hiển thị thêm ({filteredModels.length - visibleCount} mẫu)
+              </Button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
           <div className="overflow-x-auto">
@@ -1232,7 +1404,7 @@ export function ModelsClient({
                       type="checkbox"
                       checked={
                         filteredModels.length > 0 &&
-                        filteredModels.every((m) => selectedIds.includes(m.id))
+                        filteredModels.every((m) => selectedSet.has(m.id))
                       }
                       onChange={toggleSelectAllFiltered}
                       aria-label={vi.models.table.colSelect}
@@ -1249,10 +1421,10 @@ export function ModelsClient({
               </thead>
 
               <tbody className="divide-y divide-border">
-                {filteredModels.map((model) => {
+                {visibleModels.map((model) => {
                   const modelPhotos = getModelPhotos(model);
                   const cover = modelPhotos[0];
-                  const isChecked = selectedIds.includes(model.id);
+                  const isChecked = selectedSet.has(model.id);
 
                   return (
                     <tr
@@ -1260,10 +1432,7 @@ export function ModelsClient({
                       onClick={() => setDetailModelId(model.id)}
                       className="cursor-pointer transition-colors hover:bg-accent/35"
                     >
-                      <td
-                        onClick={(e) => e.stopPropagation()}
-                        className="px-4 py-3.5"
-                      >
+                      <td onClick={(e) => e.stopPropagation()} className="px-4 py-3.5">
                         <input
                           type="checkbox"
                           checked={isChecked}
@@ -1281,6 +1450,8 @@ export function ModelsClient({
                               <img
                                 src={cover}
                                 alt={model.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -1407,7 +1578,6 @@ export function ModelsClient({
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
           >
-            {/* Header Modal */}
             <div className="flex items-start justify-between border-b border-border px-5 py-4">
               <div>
                 <h2 className="text-lg font-bold text-foreground">
@@ -1436,7 +1606,6 @@ export function ModelsClient({
               </div>
             )}
 
-            {/* Form Create phong cách mới */}
             <form
               onSubmit={handleCreateStyle}
               className="flex items-center gap-2 border-b border-border bg-muted/20 px-5 py-3.5"
@@ -1458,7 +1627,6 @@ export function ModelsClient({
               </Button>
             </form>
 
-            {/* Danh sách Read / Update / Reorder / Delete phong cách */}
             <div className="flex-1 divide-y divide-border overflow-y-auto px-5 py-2">
               {initialStyles.length === 0 ? (
                 <p className="py-10 text-center text-xs text-muted-foreground">
@@ -1512,7 +1680,6 @@ export function ModelsClient({
                       ) : (
                         <>
                           <div className="flex min-w-0 items-center gap-2.5">
-                            {/* Nút sắp xếp thứ tự lên/xuống */}
                             <div className="flex items-center gap-0.5">
                               <button
                                 type="button"
@@ -1747,6 +1914,8 @@ export function ModelsClient({
                           <img
                             src={url}
                             alt={`${detailModel.name} ${idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                           />
                           {idx === 0 && (
@@ -1804,7 +1973,7 @@ export function ModelsClient({
         );
       })()}
 
-      {/* LIGHTBOX XEM PHÓNG TO ẢNH */}
+      {/* LIGHTBOX XEM PHÓNG TO ẢNH (CÓ PRELOAD ẢNH TRƯỚC/SAU) */}
       {lightbox && (() => {
         const gallery = getModelPhotos(lightbox.model);
         const currentUrl = gallery[lightbox.index] ?? gallery[0];
@@ -1840,6 +2009,7 @@ export function ModelsClient({
                 <img
                   src={currentUrl}
                   alt={lightbox.model.name}
+                  decoding="async"
                   className="max-h-[75vh] w-auto object-contain"
                 />
 
