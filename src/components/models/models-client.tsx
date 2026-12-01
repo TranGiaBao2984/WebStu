@@ -87,13 +87,20 @@ function ModelPortraitImage({
   priority?: boolean;
   className?: string;
 }) {
-  const [loaded, setLoaded] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const hasError = failedSrc === src;
+
+  if (hasError) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-accent/40 text-muted-foreground">
+        <ImagePlus className="h-8 w-8 text-[#0297DE]/50" />
+        <span className="text-xs">Không tải được ảnh</span>
+      </div>
+    );
+  }
 
   return (
-    <div className="relative h-full w-full bg-muted/60">
-      {!loaded && (
-        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/80 via-accent/40 to-muted/80" />
-      )}
+    <div className="relative h-full w-full overflow-hidden bg-muted/40">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
@@ -101,10 +108,9 @@ function ModelPortraitImage({
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={priority ? "high" : "auto"}
-        onLoad={() => setLoaded(true)}
+        onError={() => setFailedSrc(src)}
         className={cn(
-          "h-full w-full object-cover transition-all duration-300",
-          loaded ? "opacity-100" : "opacity-0",
+          "relative z-10 h-full w-full object-cover object-top transition-transform duration-300",
           className
         )}
       />
