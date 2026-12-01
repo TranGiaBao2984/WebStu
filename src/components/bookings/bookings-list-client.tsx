@@ -259,7 +259,7 @@ export function BookingsListClient({
             const doc = docByBookingId.get(b.id);
             return (
               <Link key={b.id} href={`/bookings/${b.id}`} prefetch={true} className="block">
-                <Card className="bg-white transition-all hover:border-[#0297DE]/50 hover:shadow-sm">
+                <Card className="rounded-2xl border-border bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0297DE]/60 hover:shadow-sm">
                   <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -292,7 +292,7 @@ export function BookingsListClient({
                         <p className="text-xs text-muted-foreground">
                           {vi.bookings.list.paidAmount(formatVND(b.paid), b.paidPercent)}
                         </p>
-                        <p className="text-sm font-bold">{formatVND(b.total_price)}</p>
+                        <p className="text-sm font-bold tabular-nums">{formatVND(b.total_price)}</p>
                       </div>
                       <div className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium">
                         {vi.bookings.list.remainingAmount(formatVND(b.remaining))}

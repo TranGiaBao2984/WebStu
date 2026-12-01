@@ -182,9 +182,9 @@ export function AlbumsClient({
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="rounded-2xl border-border bg-white shadow-2xs">
         <CardHeader>
-          <CardTitle className="text-base">{vi.albums.manage.createCardTitle}</CardTitle>
+          <CardTitle className="text-base font-bold">{vi.albums.manage.createCardTitle}</CardTitle>
           <CardDescription>
             {vi.albums.manage.createCardDesc}
           </CardDescription>
@@ -299,7 +299,7 @@ export function AlbumsClient({
               </div>
             </div>
 
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending} className="h-10 rounded-xl bg-[#0297DE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90 sm:text-sm">
               <Plus className="mr-1.5 h-4 w-4" />
               {vi.albums.manage.createBtn}
             </Button>
@@ -352,7 +352,7 @@ export function AlbumsClient({
       ) : (
         <div className="space-y-4">
           {filteredAlbums.map((album) => (
-            <Card key={album.id} className="transition-shadow hover:shadow-sm">
+            <Card key={album.id} className="rounded-2xl border-border bg-white transition-all hover:border-[#0297DE]/50 hover:shadow-sm">
               <CardContent className="space-y-4 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-1">

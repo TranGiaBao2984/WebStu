@@ -72,17 +72,17 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
   };
 
   return (
-    <div className="rounded-2xl border bg-card p-5 space-y-4">
+    <div className="space-y-4 rounded-2xl border border-border bg-white p-5 shadow-2xs sm:p-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <ShieldCheck className="h-4 w-4" />
+          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-[#0297DE]">
+            <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold">
+            <h2 className="text-sm font-bold text-foreground">
               {vi.clients.privacy.panelTitle}
             </h2>
-            <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
+            <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
               {vi.clients.privacy.panelDesc}
             </p>
           </div>
@@ -91,7 +91,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
         <Link
           href="/privacy"
           target="_blank"
-          className="text-xs font-medium text-primary hover:underline shrink-0"
+          className="shrink-0 text-xs font-semibold text-[#0297DE] hover:underline"
         >
           {vi.clients.privacy.viewPolicyLink}
         </Link>
@@ -101,7 +101,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
         <select
           value={selectedId}
           onChange={(e) => setSelectedId(e.target.value)}
-          className="h-10 flex-1 rounded-xl border bg-background px-3.5 text-sm focus:border-primary focus:outline-none"
+          className="h-10 flex-1 rounded-xl border border-border bg-white px-3.5 text-sm focus:border-[#0297DE] focus:outline-none"
         >
           <option value="">{vi.clients.privacy.selectClientPlaceholder}</option>
           {clients.map((c) => (
@@ -116,12 +116,12 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
             type="button"
             disabled={!selectedId || isPending}
             onClick={handleExport}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border bg-background px-4 text-xs font-medium hover:bg-accent disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-white px-4 text-xs font-semibold text-foreground hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] disabled:opacity-50"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5 text-[#0297DE]" />
             )}
             {vi.clients.privacy.exportJsonBtn}
           </button>
@@ -130,7 +130,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
             type="button"
             disabled={!selectedId || isPending}
             onClick={handleAnonymize}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-destructive/10 px-4 text-xs font-medium text-destructive hover:bg-destructive/20 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-destructive/10 px-4 text-xs font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
           >
             <UserX className="h-3.5 w-3.5" />
             {vi.clients.privacy.anonymizeBtn}

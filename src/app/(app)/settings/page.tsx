@@ -10,9 +10,11 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{vi.settings.title}</h1>
-        <p className="text-sm text-muted-foreground">{vi.settings.subtitle}</p>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          {vi.settings.title}
+        </h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">{vi.settings.subtitle}</p>
       </div>
       <SettingsClient initialSettings={settings} initialPackages={packages} />
     </div>

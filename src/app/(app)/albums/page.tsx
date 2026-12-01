@@ -8,9 +8,16 @@ export default async function AlbumsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{vi.nav.albums}</h1>
-        <p className="text-sm text-muted-foreground">
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {vi.nav.albums}
+          </h1>
+          <span className="inline-flex items-center rounded-full bg-accent px-3 py-0.5 text-xs font-bold tabular-nums text-[#0297DE]">
+            {albums.length}
+          </span>
+        </div>
+        <p className="text-xs text-muted-foreground sm:text-sm">
           {vi.albums.subtitle}
         </p>
       </div>

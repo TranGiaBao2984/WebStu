@@ -23,9 +23,11 @@ export default async function FinancePage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{vi.nav.finance}</h1>
-        <p className="text-sm text-muted-foreground">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          {vi.nav.finance}
+        </h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">
           {vi.finance.subtitle}
         </p>
       </div>

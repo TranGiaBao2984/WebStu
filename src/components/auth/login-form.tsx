@@ -36,6 +36,7 @@ export function LoginForm() {
           id="email"
           type="email"
           autoComplete="email"
+          className="h-10 rounded-xl bg-white"
           placeholder={vi.auth.emailPlaceholder}
           {...form.register("email")}
         />
@@ -50,6 +51,7 @@ export function LoginForm() {
           id="password"
           type="password"
           autoComplete="current-password"
+          className="h-10 rounded-xl bg-white"
           placeholder={vi.auth.passwordPlaceholder}
           {...form.register("password")}
         />
@@ -59,16 +61,20 @@ export function LoginForm() {
       </div>
 
       {serverError && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+        <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive">
           {serverError}
         </div>
       )}
 
-      <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+      <Button
+        type="submit"
+        className="h-10 w-full rounded-xl bg-[#0297DE] font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90"
+        disabled={form.formState.isSubmitting}
+      >
         {form.formState.isSubmitting ? vi.auth.submitting : vi.auth.submit}
       </Button>
 
-      <p className="text-center text-xs text-muted-foreground leading-relaxed">
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">
         {vi.auth.signupClosedNotice}
       </p>
     </form>
