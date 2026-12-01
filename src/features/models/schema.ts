@@ -7,7 +7,7 @@ export const modelSchema = z.object({
   phone: z.string().trim().max(40).optional().default(""),
   social_link: z.string().trim().max(500).optional().default(""),
   styles: z.array(z.string().trim()).optional().default([]),
-  notes: z.string().trim().max(1000).optional().default(""),
+  notes: z.string().trim().max(2000).optional().default(""),
 });
 
 export type ModelInput = z.infer<typeof modelSchema>;

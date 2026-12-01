@@ -17,14 +17,32 @@ import {
   ChevronRight,
   Star,
   AlertTriangle,
+  LayoutGrid,
+  List,
+  Eye,
+  Copy,
+  Check,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  Calendar,
+  SlidersHorizontal,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   createModelAction,
   updateModelAction,
+  appendModelPhotosAction,
   deleteModelAction,
+  bulkDeleteModelsAction,
+  createModelStyleAction,
+  updateModelStyleAction,
+  deleteModelStyleAction,
+  reorderModelStylesAction,
 } from "@/features/models/actions";
-import type { StudioModelItem } from "@/features/models/queries";
+import type { StudioModelItem, StudioModelStyleItem } from "@/features/models/queries";
+import { formatDateVN } from "@/lib/date";
 import { vi } from "@/i18n/vi";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -35,26 +53,45 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+type SortKey = "newest" | "updated" | "name_asc" | "most_photos";
+
+function getModelPhotos(m: StudioModelItem): string[] {
+  return Array.from(
+    new Set([m.avatar_url, ...(m.gallery_urls ?? [])].filter((u): u is string => Boolean(u)))
+  );
+}
+
 export function ModelsClient({
   initialModels,
+  initialStyles = [],
   tableMissing = false,
+  stylesTableMissing = false,
 }: {
   initialModels: StudioModelItem[];
+  initialStyles?: StudioModelStyleItem[];
   tableMissing?: boolean;
+  stylesTableMissing?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const quickDetailFileRef = useRef<HTMLInputElement>(null);
 
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
   const [search, setSearch] = useState("");
   const [selectedStyle, setSelectedStyle] = useState<string>("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Form Create / Edit / Duplicate states
   const [showForm, setShowForm] = useState(false);
+  const [formMode, setFormMode] = useState<"create" | "edit" | "duplicate">("create");
   const [editingModel, setEditingModel] = useState<StudioModelItem | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isUploading, setIsUploading] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
-  // Form states
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [socialLink, setSocialLink] = useState("");
@@ -64,28 +101,68 @@ export function ModelsClient({
   const [urlInput, setUrlInput] = useState("");
   const [notes, setNotes] = useState("");
 
-  // Lightbox xem ảnh phóng to
+  // Style Manager CRUD Modal states
+  const [showStyleManager, setShowStyleManager] = useState(false);
+  const [newStyleName, setNewStyleName] = useState("");
+  const [editingStyleId, setEditingStyleId] = useState<string | null>(null);
+  const [editingStyleName, setEditingStyleName] = useState("");
+
+  // Detail Modal & Lightbox states
+  const [detailModelId, setDetailModelId] = useState<string | null>(null);
+  const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{
     model: StudioModelItem;
     index: number;
   } | null>(null);
 
-  // Tổng hợp danh sách tag phong cách từ dữ liệu thực tế + gợi ý mặc định
-  const availableStyles = useMemo(() => {
-    const set = new Set<string>(vi.models.presetStyles);
-    for (const m of initialModels) {
-      for (const st of m.styles) {
-        if (st.trim()) set.add(st.trim());
+  const detailModel = useMemo(
+    () => (detailModelId ? (initialModels.find((m) => m.id === detailModelId) ?? null) : null),
+    [detailModelId, initialModels]
+  );
+
+  // Danh sách tag phong cách lấy từ bảng studio_model_styles + các tag tự do trên từng mẫu
+  const { availableStyles, styleCounts } = useMemo(() => {
+    const orderedNames: string[] = [];
+    const seen = new Set<string>();
+
+    const baseList =
+      initialStyles.length > 0
+        ? initialStyles.map((s) => s.name)
+        : [...vi.models.presetStyles];
+
+    for (const sName of baseList) {
+      const clean = sName.trim();
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        orderedNames.push(clean);
       }
     }
-    return Array.from(set);
-  }, [initialModels]);
 
-  // Lọc danh sách mẫu tức thì (0ms)
+    const counts: Record<string, number> = { all: initialModels.length };
+    for (const m of initialModels) {
+      for (const st of m.styles) {
+        const clean = st.trim();
+        if (!clean) continue;
+        if (!seen.has(clean)) {
+          seen.add(clean);
+          orderedNames.push(clean);
+        }
+        counts[clean] = (counts[clean] ?? 0) + 1;
+      }
+    }
+    return { availableStyles: orderedNames, styleCounts: counts };
+  }, [initialModels, initialStyles]);
+
+  const activeSelectedStyle =
+    selectedStyle === "all" || availableStyles.includes(selectedStyle)
+      ? selectedStyle
+      : "all";
+
+  // Lọc và sắp xếp tức thì trên Client
   const filteredModels = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return initialModels.filter((m) => {
-      if (selectedStyle !== "all" && !m.styles.includes(selectedStyle)) {
+    const list = initialModels.filter((m) => {
+      if (activeSelectedStyle !== "all" && !m.styles.includes(activeSelectedStyle)) {
         return false;
       }
       if (!q) return true;
@@ -96,7 +173,20 @@ export function ModelsClient({
         m.styles.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [initialModels, search, selectedStyle]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "name_asc") {
+        return a.name.localeCompare(b.name, "vi");
+      }
+      if (sortBy === "most_photos") {
+        return getModelPhotos(b).length - getModelPhotos(a).length;
+      }
+      if (sortBy === "updated") {
+        return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [initialModels, search, activeSelectedStyle, sortBy]);
 
   const resetForm = () => {
     setName("");
@@ -108,27 +198,46 @@ export function ModelsClient({
     setUrlInput("");
     setNotes("");
     setEditingModel(null);
+    setFormMode("create");
   };
 
   const openCreateForm = () => {
     resetForm();
+    setFormMode("create");
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const openEditForm = (m: StudioModelItem) => {
+    setDetailModelId(null);
     setEditingModel(m);
+    setFormMode("edit");
     setName(m.name);
     setPhone(m.phone ?? "");
     setSocialLink(m.social_link ?? "");
     setStyles(m.styles ?? []);
     setCustomStyle("");
-    const mergedPhotos = Array.from(
-      new Set([m.avatar_url, ...(m.gallery_urls ?? [])].filter((u): u is string => Boolean(u)))
-    );
-    setPhotos(mergedPhotos);
+    setPhotos(getModelPhotos(m));
     setUrlInput("");
     setNotes(m.notes ?? "");
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openDuplicateForm = (m: StudioModelItem) => {
+    setDetailModelId(null);
+    setEditingModel(null);
+    setFormMode("duplicate");
+    setName(`${m.name} (Bản sao)`);
+    setPhone(m.phone ?? "");
+    setSocialLink(m.social_link ?? "");
+    setStyles(m.styles ?? []);
+    setCustomStyle("");
+    setPhotos(getModelPhotos(m));
+    setUrlInput("");
+    setNotes(m.notes ?? "");
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const toggleStyleTag = (tag: string) => {
@@ -155,44 +264,72 @@ export function ModelsClient({
     setUrlInput("");
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) return;
+  const uploadFilesToStorage = async (files: File[]): Promise<string[]> => {
+    const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+    if (imageFiles.length === 0) return [];
 
-    setIsUploading(true);
-    try {
-      const supabase = createClient();
-      const uploadedUrls: string[] = [];
+    const supabase = createClient();
+    const uploadedUrls: string[] = [];
 
-      for (const file of files) {
-        const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-        const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    for (const file of imageFiles) {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-        const { error: uploadErr } = await supabase.storage
-          .from("models")
-          .upload(filePath, file, { cacheControl: "3600", upsert: false });
+      const { error: uploadErr } = await supabase.storage
+        .from("models")
+        .upload(filePath, file, { cacheControl: "3600", upsert: false });
 
-        if (uploadErr) {
-          throw uploadErr;
-        }
-
-        const { data: pub } = supabase.storage.from("models").getPublicUrl(filePath);
-        if (pub?.publicUrl) {
-          uploadedUrls.push(pub.publicUrl);
-        }
+      if (uploadErr) {
+        throw uploadErr;
       }
 
-      if (uploadedUrls.length > 0) {
-        setPhotos((prev) => Array.from(new Set([...prev, ...uploadedUrls])));
-        toast.success(vi.models.uploadSuccessToast(uploadedUrls.length));
+      const { data: pub } = supabase.storage.from("models").getPublicUrl(filePath);
+      if (pub?.publicUrl) {
+        uploadedUrls.push(pub.publicUrl);
+      }
+    }
+
+    return uploadedUrls;
+  };
+
+  const handleFormFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setIsUploading(true);
+    try {
+      const urls = await uploadFilesToStorage(files);
+      if (urls.length > 0) {
+        setPhotos((prev) => Array.from(new Set([...prev, ...urls])));
+        toast.success(vi.models.uploadSuccessToast(urls.length));
       }
     } catch {
       toast.error(vi.models.uploadErrorToast);
     } finally {
       setIsUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleQuickDetailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (!detailModel || files.length === 0) return;
+
+    setIsUploading(true);
+    try {
+      const urls = await uploadFilesToStorage(files);
+      if (urls.length > 0) {
+        const res = await appendModelPhotosAction(detailModel.id, urls);
+        if (!res.ok) {
+          toast.error(res.message);
+        } else {
+          toast.success(vi.models.uploadSuccessToast(urls.length));
+          router.refresh();
+        }
       }
+    } catch {
+      toast.error(vi.models.uploadErrorToast);
+    } finally {
+      setIsUploading(false);
+      if (quickDetailFileRef.current) quickDetailFileRef.current.value = "";
     }
   };
 
@@ -201,6 +338,18 @@ export function ModelsClient({
     setPhotos((prev) => {
       const target = prev[idx];
       return [target, ...prev.filter((_, i) => i !== idx)];
+    });
+  };
+
+  const movePhoto = (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= photos.length) return;
+    setPhotos((prev) => {
+      const next = [...prev];
+      const temp = next[idx];
+      next[idx] = next[targetIdx];
+      next[targetIdx] = temp;
+      return next;
     });
   };
 
@@ -226,16 +375,19 @@ export function ModelsClient({
         notes,
       };
 
-      const res = editingModel
-        ? await updateModelAction(editingModel.id, payload)
-        : await createModelAction(payload);
+      const res =
+        formMode === "edit" && editingModel
+          ? await updateModelAction(editingModel.id, payload)
+          : await createModelAction(payload);
 
       if (!res.ok) {
         toast.error(res.message);
         return;
       }
 
-      toast.success(editingModel ? vi.models.updatedToast : vi.models.createdToast);
+      toast.success(
+        formMode === "edit" ? vi.models.updatedToast : vi.models.createdToast
+      );
       setShowForm(false);
       resetForm();
       router.refresh();
@@ -256,16 +408,152 @@ export function ModelsClient({
       if (!res.ok) {
         toast.error(res.message);
       } else {
+        if (detailModelId === m.id) setDetailModelId(null);
+        setSelectedIds((prev) => prev.filter((id) => id !== m.id));
         toast.success(vi.models.deletedToast);
         router.refresh();
       }
     });
   };
 
-  const getModelPhotos = (m: StudioModelItem): string[] =>
-    Array.from(
-      new Set([m.avatar_url, ...(m.gallery_urls ?? [])].filter((u): u is string => Boolean(u)))
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    const count = selectedIds.length;
+    const confirmed = await confirm({
+      title: vi.models.bulk.deleteTitle(count),
+      description: vi.models.bulk.deleteDesc(count),
+      confirmText: vi.models.bulk.deleteSelectedBtn,
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+
+    startTransition(async () => {
+      const res = await bulkDeleteModelsAction(selectedIds);
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
+        setSelectedIds([]);
+        toast.success(vi.models.bulk.deletedToast(count));
+        router.refresh();
+      }
+    });
+  };
+
+  // ============================================================================
+  // STYLE MANAGER CRUD HANDLERS
+  // ============================================================================
+
+  const handleCreateStyle = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newStyleName.trim();
+    if (!trimmed) return;
+
+    startTransition(async () => {
+      const res = await createModelStyleAction(trimmed);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      setNewStyleName("");
+      toast.success(vi.models.styleManager.createdToast);
+      router.refresh();
+    });
+  };
+
+  const handleSaveEditStyle = (item: StudioModelStyleItem) => {
+    const trimmed = editingStyleName.trim();
+    if (!trimmed) return;
+    if (trimmed === item.name) {
+      setEditingStyleId(null);
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await updateModelStyleAction(item.id, item.name, trimmed);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      if (selectedStyle === item.name) {
+        setSelectedStyle(trimmed);
+      }
+      setEditingStyleId(null);
+      toast.success(vi.models.styleManager.updatedToast);
+      router.refresh();
+    });
+  };
+
+  const handleDeleteStyle = async (item: StudioModelStyleItem) => {
+    const usageCount = styleCounts[item.name] ?? 0;
+    const confirmed = await confirm({
+      title: vi.models.styleManager.deleteTitle,
+      description: vi.models.styleManager.deleteDesc(item.name, usageCount),
+      confirmText: vi.models.styleManager.deleteConfirmBtn,
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+
+    startTransition(async () => {
+      const res = await deleteModelStyleAction(item.id, item.name);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      if (selectedStyle === item.name) {
+        setSelectedStyle("all");
+      }
+      toast.success(vi.models.styleManager.deletedToast);
+      router.refresh();
+    });
+  };
+
+  const handleMoveStyleOrder = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= initialStyles.length) return;
+
+    const reordered = [...initialStyles];
+    const temp = reordered[index];
+    reordered[index] = reordered[targetIdx];
+    reordered[targetIdx] = temp;
+
+    startTransition(async () => {
+      const res = await reorderModelStylesAction(reordered.map((s) => s.id));
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
+        router.refresh();
+      }
+    });
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const filteredIds = filteredModels.map((m) => m.id);
+    const allSelected =
+      filteredIds.length > 0 && filteredIds.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    }
+  };
+
+  const handleCopyPhone = async (model: StudioModelItem) => {
+    if (!model.phone) return;
+    try {
+      await navigator.clipboard.writeText(model.phone);
+      setCopiedPhoneId(model.id);
+      toast.success(vi.models.detail.copiedPhoneToast);
+      setTimeout(() => setCopiedPhoneId(null), 2000);
+    } catch {
+      // Ignore clipboard fallback
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -292,23 +580,70 @@ export function ModelsClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateForm}
-          className="h-10 rounded-xl bg-[#0297DE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90 sm:text-sm"
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          {vi.models.addBtn}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Nút mở trình quản lý CRUD phong cách */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowStyleManager(true)}
+            className="h-10 rounded-xl border-border bg-white px-3.5 text-xs font-semibold text-foreground shadow-2xs hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] sm:text-sm"
+          >
+            <SlidersHorizontal className="mr-1.5 h-4 w-4 text-[#0297DE]" />
+            {vi.models.styleManager.manageBtn}
+          </Button>
+
+          {/* Chuyển chế độ Lưới thẻ / Bảng */}
+          <div className="inline-flex items-center rounded-xl border border-border bg-white p-1 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "grid"
+                  ? "bg-[#0297DE] text-white"
+                  : "text-muted-foreground hover:text-[#0297DE]"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>{vi.models.viewMode.grid}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "table"
+                  ? "bg-[#0297DE] text-white"
+                  : "text-muted-foreground hover:text-[#0297DE]"
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>{vi.models.viewMode.table}</span>
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            onClick={openCreateForm}
+            className="h-10 rounded-xl bg-[#0297DE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90 sm:text-sm"
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            {vi.models.addBtn}
+          </Button>
+        </div>
       </div>
 
-      {/* Form Thêm / Sửa thông tin bạn mẫu */}
+      {/* Form Thêm / Sửa / Nhân bản thông tin bạn mẫu */}
       {showForm && (
         <Card className="rounded-2xl border-[#0297DE]/40 bg-white shadow-sm">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg font-bold text-foreground">
-                {editingModel ? vi.models.editTitle : vi.models.addTitle}
+                {formMode === "edit"
+                  ? vi.models.editTitle
+                  : formMode === "duplicate"
+                  ? vi.models.duplicateTitle
+                  : vi.models.addTitle}
               </CardTitle>
               <button
                 type="button"
@@ -357,16 +692,34 @@ export function ModelsClient({
                 </div>
               </div>
 
-              {/* Khu vực tải ảnh & quản lý ảnh mẫu */}
+              {/* Khu vực tải ảnh (hỗ trợ kéo thả file) & quản lý thứ tự ảnh */}
               <div className="space-y-2.5">
                 <Label>{vi.models.fields.photos}</Label>
-                <div className="flex flex-col gap-2.5 sm:flex-row">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDraggingFiles(true);
+                  }}
+                  onDragLeave={() => setIsDraggingFiles(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingFiles(false);
+                    const droppedFiles = Array.from(e.dataTransfer.files ?? []);
+                    void handleFormFiles(droppedFiles);
+                  }}
+                  className={cn(
+                    "flex flex-col gap-2.5 rounded-xl border-2 border-dashed p-3 transition-colors sm:flex-row",
+                    isDraggingFiles
+                      ? "border-[#0297DE] bg-accent/60"
+                      : "border-border bg-muted/20"
+                  )}
+                >
                   <input
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
                     multiple
-                    onChange={handleFileUpload}
+                    onChange={(e) => void handleFormFiles(Array.from(e.target.files ?? []))}
                     className="hidden"
                   />
                   <Button
@@ -374,7 +727,7 @@ export function ModelsClient({
                     variant="outline"
                     disabled={isUploading}
                     onClick={() => fileInputRef.current?.click()}
-                    className="shrink-0 border-[#0297DE]/50 bg-accent/50 text-[#0297DE] hover:bg-accent"
+                    className="shrink-0 border-[#0297DE]/50 bg-white text-[#0297DE] hover:bg-accent"
                   >
                     <Upload className="mr-1.5 h-4 w-4" />
                     {isUploading ? vi.models.fields.uploadingText : vi.models.fields.uploadBtn}
@@ -391,12 +744,13 @@ export function ModelsClient({
                         }
                       }}
                       placeholder={vi.models.fields.imageUrlPlaceholder}
+                      className="bg-white"
                     />
                     <Button
                       type="button"
                       variant="outline"
                       onClick={handleAddPhotoUrl}
-                      className="shrink-0"
+                      className="shrink-0 bg-white"
                     >
                       {vi.models.fields.addUrlBtn}
                     </Button>
@@ -426,7 +780,7 @@ export function ModelsClient({
                           <button
                             type="button"
                             onClick={() => makeCoverPhoto(idx)}
-                            className="absolute left-1.5 top-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer"
+                            className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer"
                           >
                             {vi.models.fields.setCoverBtn}
                           </button>
@@ -436,10 +790,36 @@ export function ModelsClient({
                           type="button"
                           onClick={() => removePhoto(idx)}
                           aria-label={vi.common.delete}
-                          className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white hover:bg-destructive cursor-pointer"
+                          className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-destructive cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
+
+                        {photos.length > 1 && (
+                          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between opacity-0 transition-opacity group-hover:opacity-100">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => movePhoto(idx, -1)}
+                              aria-label={vi.models.fields.moveLeftAria}
+                              className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowLeft className="h-3 w-3" />
+                            </button>
+                            <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              #{idx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={idx === photos.length - 1}
+                              onClick={() => movePhoto(idx, 1)}
+                              aria-label={vi.models.fields.moveRightAria}
+                              className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -448,7 +828,16 @@ export function ModelsClient({
 
               {/* Chọn tag phong cách */}
               <div className="space-y-2">
-                <Label>{vi.models.fields.styles}</Label>
+                <div className="flex items-center justify-between">
+                  <Label>{vi.models.fields.styles}</Label>
+                  <button
+                    type="button"
+                    onClick={() => setShowStyleManager(true)}
+                    className="text-xs font-semibold text-[#0297DE] hover:underline cursor-pointer"
+                  >
+                    + {vi.models.styleManager.manageBtn}
+                  </button>
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {availableStyles.map((tag) => {
                     const active = styles.includes(tag);
@@ -532,63 +921,140 @@ export function ModelsClient({
         </Card>
       )}
 
-      {/* Thanh tìm kiếm & Bộ lọc phong cách nhanh */}
+      {/* Thanh hành động hàng loạt khi có mẫu được tick chọn */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0297DE]/40 bg-accent/70 px-4 py-2.5">
+          <span className="text-xs font-bold text-[#0297DE] sm:text-sm">
+            {vi.models.bulk.selectedCount(selectedIds.length)}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setSelectedIds([])}
+              className="h-8 bg-white text-xs"
+            >
+              {vi.models.bulk.clearSelectionBtn}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={isPending}
+              onClick={handleBulkDelete}
+              className="h-8 text-xs"
+            >
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+              {vi.models.bulk.deleteSelectedBtn}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Thanh tìm kiếm, Sắp xếp & Bộ lọc phong cách nhanh */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button
             type="button"
             onClick={() => setSelectedStyle("all")}
             className={cn(
-              "inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
-              selectedStyle === "all"
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
+              activeSelectedStyle === "all"
                 ? "border-[#0297DE] bg-[#0297DE] text-white shadow-2xs"
                 : "border-border bg-white text-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
             )}
           >
-            {vi.models.allStyles}
+            <span>{vi.models.allStyles}</span>
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
+                activeSelectedStyle === "all"
+                  ? "bg-white text-[#0297DE]"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              {styleCounts.all ?? 0}
+            </span>
           </button>
 
           {availableStyles.map((st) => {
-            const active = selectedStyle === st;
+            const active = activeSelectedStyle === st;
+            const count = styleCounts[st] ?? 0;
             return (
               <button
                 key={st}
                 type="button"
                 onClick={() => setSelectedStyle(st)}
                 className={cn(
-                  "inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
                   active
                     ? "border-[#0297DE] bg-[#0297DE] text-white shadow-2xs"
                     : "border-border bg-white text-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
                 )}
               >
-                {st}
+                <span>{st}</span>
+                {count > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
+                      active
+                        ? "bg-white text-[#0297DE]"
+                        : "bg-accent text-[#0297DE]"
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
+
+          {/* Nút cộng nhanh ngay cuối thanh tag để thêm/sửa/xóa phong cách */}
+          <button
+            type="button"
+            onClick={() => setShowStyleManager(true)}
+            title={vi.models.styleManager.manageBtn}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-[#0297DE]/60 bg-white text-[#0297DE] hover:bg-accent cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
         </div>
 
-        <div className="relative w-full lg:w-80">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={vi.models.searchPlaceholder}
-            className="h-10 rounded-xl border-border bg-white pl-9 pr-9 text-sm shadow-2xs"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortKey)}
+            className="h-10 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground shadow-2xs focus-visible:border-[#0297DE] focus-visible:outline-none sm:text-sm"
+          >
+            <option value="newest">{vi.models.sort.newest}</option>
+            <option value="updated">{vi.models.sort.updated}</option>
+            <option value="name_asc">{vi.models.sort.nameAsc}</option>
+            <option value="most_photos">{vi.models.sort.mostPhotos}</option>
+          </select>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={vi.models.searchPlaceholder}
+              className="h-10 rounded-xl border-border bg-white pl-9 pr-9 text-sm shadow-2xs"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Lưới thẻ các bạn mẫu */}
+      {/* Nội dung chính: Empty / Grid View / Table View */}
       {filteredModels.length === 0 ? (
         <Card className="rounded-2xl border-border bg-white">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
@@ -600,29 +1066,23 @@ export function ModelsClient({
             </p>
           </CardContent>
         </Card>
-      ) : (
+      ) : viewMode === "grid" ? (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {filteredModels.map((model) => {
             const modelPhotos = getModelPhotos(model);
             const cover = modelPhotos[0];
+            const isChecked = selectedIds.includes(model.id);
 
             return (
               <Card
                 key={model.id}
-                className="group overflow-hidden rounded-2xl border-border bg-white shadow-2xs transition-all hover:border-[#0297DE]/50 hover:shadow-md"
+                onClick={() => setDetailModelId(model.id)}
+                className={cn(
+                  "group cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-2xs transition-all hover:border-[#0297DE]/60 hover:shadow-md",
+                  isChecked ? "border-[#0297DE] ring-2 ring-[#0297DE]/20" : "border-border"
+                )}
               >
-                {/* Khung ảnh chân dung 3:4 */}
-                <div
-                  onClick={() => {
-                    if (modelPhotos.length > 0) {
-                      setLightbox({ model, index: 0 });
-                    }
-                  }}
-                  className={cn(
-                    "relative aspect-[3/4] w-full overflow-hidden bg-accent/40",
-                    modelPhotos.length > 0 && "cursor-zoom-in"
-                  )}
-                >
+                <div className="relative aspect-[3/4] w-full overflow-hidden bg-accent/40">
                   {cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -637,21 +1097,48 @@ export function ModelsClient({
                     </div>
                   )}
 
-                  {modelPhotos.length > 1 && (
-                    <span className="absolute bottom-2.5 right-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-2xs">
-                      {vi.models.card.photoCount(modelPhotos.length)}
-                    </span>
-                  )}
-
-                  {/* Nút Sửa / Xóa nhanh góc trên phải */}
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-xl bg-white/90 p-1 shadow-xs backdrop-blur-2xs"
+                    className="absolute left-2.5 top-2.5"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleSelectOne(model.id)}
+                      aria-label={`Chọn ${model.name}`}
+                      className="h-4 w-4 rounded border-border accent-[#0297DE] shadow-xs cursor-pointer"
+                    />
+                  </div>
+
+                  {modelPhotos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLightbox({ model, index: 0 });
+                      }}
+                      className="absolute bottom-2.5 right-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-2xs hover:bg-black/85 cursor-pointer"
+                    >
+                      {vi.models.card.photoCount(modelPhotos.length)}
+                    </button>
+                  )}
+
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-xl bg-white/95 p-1 shadow-xs backdrop-blur-2xs"
                   >
                     <button
                       type="button"
+                      onClick={() => setDetailModelId(model.id)}
+                      title={vi.models.card.viewDetail}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openEditForm(model)}
-                      aria-label={vi.common.edit}
+                      title={vi.common.edit}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -660,7 +1147,7 @@ export function ModelsClient({
                       type="button"
                       disabled={isPending}
                       onClick={() => handleDelete(model)}
-                      aria-label={vi.common.delete}
+                      title={vi.common.delete}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -668,10 +1155,9 @@ export function ModelsClient({
                   </div>
                 </div>
 
-                {/* Thông tin chi tiết bên dưới thẻ */}
                 <CardContent className="space-y-2.5 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="truncate text-base font-bold text-foreground">
+                    <h3 className="truncate text-base font-bold text-foreground group-hover:text-[#0297DE]">
                       {model.name}
                     </h3>
                     {model.social_link && (
@@ -679,6 +1165,7 @@ export function ModelsClient({
                         href={model.social_link}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[11px] font-semibold text-[#0297DE] hover:underline"
                       >
                         <span>{vi.models.card.openProfile}</span>
@@ -688,9 +1175,25 @@ export function ModelsClient({
                   </div>
 
                   {model.phone && (
-                    <div className="flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground">
-                      <Phone className="h-3.5 w-3.5 text-[#0297DE]" />
-                      <span>{model.phone}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground">
+                        <Phone className="h-3.5 w-3.5 text-[#0297DE]" />
+                        <span>{model.phone}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleCopyPhone(model);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+                      >
+                        {copiedPhoneId === model.id ? (
+                          <Check className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </button>
                     </div>
                   )}
 
@@ -718,9 +1221,590 @@ export function ModelsClient({
             );
           })}
         </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <th className="w-10 px-4 py-3.5">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredModels.length > 0 &&
+                        filteredModels.every((m) => selectedIds.includes(m.id))
+                      }
+                      onChange={toggleSelectAllFiltered}
+                      aria-label={vi.models.table.colSelect}
+                      className="h-4 w-4 rounded border-border accent-[#0297DE] cursor-pointer"
+                    />
+                  </th>
+                  <th className="px-4 py-3.5">{vi.models.table.colModel}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colContact}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colStyles}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colPhotos}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colNotes}</th>
+                  <th className="px-4 py-3.5 text-right">{vi.models.table.colActions}</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-border">
+                {filteredModels.map((model) => {
+                  const modelPhotos = getModelPhotos(model);
+                  const cover = modelPhotos[0];
+                  const isChecked = selectedIds.includes(model.id);
+
+                  return (
+                    <tr
+                      key={model.id}
+                      onClick={() => setDetailModelId(model.id)}
+                      className="cursor-pointer transition-colors hover:bg-accent/35"
+                    >
+                      <td
+                        onClick={(e) => e.stopPropagation()}
+                        className="px-4 py-3.5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSelectOne(model.id)}
+                          aria-label={`Chọn ${model.name}`}
+                          className="h-4 w-4 rounded border-border accent-[#0297DE] cursor-pointer"
+                        />
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="h-11 w-9 shrink-0 overflow-hidden rounded-lg border border-border bg-accent/40">
+                            {cover ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={cover}
+                                alt={model.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-[#0297DE]/50">
+                                <ImagePlus className="h-4 w-4" />
+                              </div>
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-bold text-foreground">{model.name}</p>
+                            {model.social_link && (
+                              <a
+                                href={model.social_link}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0297DE] hover:underline"
+                              >
+                                <span>{vi.models.card.openProfile}</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 tabular-nums text-muted-foreground">
+                        {model.phone || "—"}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        {model.styles.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {model.styles.map((st) => (
+                              <Badge
+                                key={st}
+                                variant="outline"
+                                className="border-[#0297DE]/30 bg-accent/60 text-[11px] font-semibold text-[#0297DE]"
+                              >
+                                {st}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 font-semibold tabular-nums text-foreground">
+                        {vi.models.card.photoCount(modelPhotos.length)}
+                      </td>
+
+                      <td className="max-w-xs truncate px-4 py-3.5 text-xs text-muted-foreground">
+                        {model.notes || "—"}
+                      </td>
+
+                      <td
+                        onClick={(e) => e.stopPropagation()}
+                        className="px-4 py-3.5 text-right"
+                      >
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            onClick={() => setDetailModelId(model.id)}
+                            title={vi.models.card.viewDetail}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            onClick={() => openEditForm(model)}
+                            title={vi.common.edit}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            onClick={() => openDuplicateForm(model)}
+                            title={vi.models.detail.duplicateBtn}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            disabled={isPending}
+                            className="h-8 w-8 hover:bg-destructive/10"
+                            onClick={() => handleDelete(model)}
+                            title={vi.common.delete}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
-      {/* Lightbox xem phóng to bộ ảnh của bạn mẫu */}
+      {/* MODAL QUẢN LÝ CRUD DANH MỤC PHONG CÁCH / CONCEPT */}
+      {showStyleManager && (
+        <div
+          onClick={() => {
+            setShowStyleManager(false);
+            setEditingStyleId(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+          >
+            {/* Header Modal */}
+            <div className="flex items-start justify-between border-b border-border px-5 py-4">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  {vi.models.styleManager.modalTitle}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {vi.models.styleManager.modalSubtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowStyleManager(false);
+                  setEditingStyleId(null);
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {stylesTableMissing && (
+              <div className="mx-5 mt-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <p>{vi.models.styleManager.tableMissingNotice}</p>
+              </div>
+            )}
+
+            {/* Form Create phong cách mới */}
+            <form
+              onSubmit={handleCreateStyle}
+              className="flex items-center gap-2 border-b border-border bg-muted/20 px-5 py-3.5"
+            >
+              <Input
+                value={newStyleName}
+                onChange={(e) => setNewStyleName(e.target.value)}
+                placeholder={vi.models.styleManager.newPlaceholder}
+                disabled={isPending || stylesTableMissing}
+                className="h-9 bg-white text-sm"
+              />
+              <Button
+                type="submit"
+                disabled={isPending || stylesTableMissing || !newStyleName.trim()}
+                className="h-9 shrink-0 bg-[#0297DE] px-4 text-xs font-semibold text-white hover:bg-[#0297DE]/90"
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                {vi.models.styleManager.addBtn}
+              </Button>
+            </form>
+
+            {/* Danh sách Read / Update / Reorder / Delete phong cách */}
+            <div className="flex-1 divide-y divide-border overflow-y-auto px-5 py-2">
+              {initialStyles.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">
+                  {vi.models.styleManager.empty}
+                </p>
+              ) : (
+                initialStyles.map((item, idx) => {
+                  const isEditingThis = editingStyleId === item.id;
+                  const usageCount = styleCounts[item.name] ?? 0;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 py-2.5"
+                    >
+                      {isEditingThis ? (
+                        <div className="flex flex-1 items-center gap-2">
+                          <Input
+                            value={editingStyleName}
+                            onChange={(e) => setEditingStyleName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleSaveEditStyle(item);
+                              } else if (e.key === "Escape") {
+                                setEditingStyleId(null);
+                              }
+                            }}
+                            autoFocus
+                            className="h-8 text-sm"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isPending || !editingStyleName.trim()}
+                            onClick={() => handleSaveEditStyle(item)}
+                            className="h-8 bg-[#0297DE] px-3 text-xs text-white hover:bg-[#0297DE]/90"
+                          >
+                            {vi.common.save}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditingStyleId(null)}
+                            className="h-8 px-2.5 text-xs"
+                          >
+                            {vi.common.cancel}
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {/* Nút sắp xếp thứ tự lên/xuống */}
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                disabled={isPending || stylesTableMissing || idx === 0}
+                                onClick={() => handleMoveStyleOrder(idx, -1)}
+                                aria-label={vi.models.styleManager.moveUpAria}
+                                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-[#0297DE] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  isPending ||
+                                  stylesTableMissing ||
+                                  idx === initialStyles.length - 1
+                                }
+                                onClick={() => handleMoveStyleOrder(idx, 1)}
+                                aria-label={vi.models.styleManager.moveDownAria}
+                                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-[#0297DE] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+
+                            <span className="truncate text-sm font-semibold text-foreground">
+                              {item.name}
+                            </span>
+
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 border-[#0297DE]/30 bg-accent/50 text-[11px] font-semibold text-[#0297DE]"
+                            >
+                              {vi.models.styleManager.modelUsageCount(usageCount)}
+                            </Badge>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              disabled={isPending || stylesTableMissing}
+                              onClick={() => {
+                                setEditingStyleId(item.id);
+                                setEditingStyleName(item.name);
+                              }}
+                              aria-label={vi.common.edit}
+                              className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              disabled={isPending || stylesTableMissing}
+                              onClick={() => void handleDeleteStyle(item)}
+                              aria-label={vi.common.delete}
+                              className="h-8 w-8 hover:bg-destructive/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL XEM HỒ SƠ CHI TIẾT BẠN MẪU */}
+      {detailModel && (() => {
+        const gallery = getModelPhotos(detailModel);
+        return (
+          <div
+            onClick={() => setDetailModelId(null)}
+            className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-border px-5 py-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#0297DE]">
+                    {vi.models.detail.title}
+                  </p>
+                  <h2 className="text-xl font-bold text-foreground">{detailModel.name}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailModelId(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {vi.models.detail.contactHeading}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                        <Phone className="h-4 w-4 text-[#0297DE]" />
+                        {detailModel.phone || vi.models.detail.noPhone}
+                      </span>
+                      {detailModel.phone && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleCopyPhone(detailModel)}
+                          className="h-7 bg-white px-2.5 text-xs"
+                        >
+                          {copiedPhoneId === detailModel.id ? (
+                            <Check className="mr-1 h-3 w-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="mr-1 h-3 w-3" />
+                          )}
+                          {vi.models.detail.copyPhoneBtn}
+                        </Button>
+                      )}
+                    </div>
+
+                    <div>
+                      {detailModel.social_link ? (
+                        <a
+                          href={detailModel.social_link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0297DE] hover:underline"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>{vi.models.detail.openProfile}</span>
+                        </a>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {vi.models.detail.noLink}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        {vi.models.detail.createdAtLabel} {formatDateVN(detailModel.created_at)}
+                      </span>
+                      <span>
+                        {vi.models.detail.updatedAtLabel} {formatDateVN(detailModel.updated_at)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {vi.models.detail.stylesHeading}
+                    </p>
+                    {detailModel.styles.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {detailModel.styles.map((st) => (
+                          <Badge
+                            key={st}
+                            className="bg-[#0297DE] text-xs font-semibold text-white"
+                          >
+                            {st}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">{vi.models.detail.noStyles}</p>
+                    )}
+
+                    <div className="pt-2">
+                      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        {vi.models.detail.notesHeading}
+                      </p>
+                      <p className="whitespace-pre-line text-xs leading-relaxed text-foreground">
+                        {detailModel.notes || vi.models.detail.noNotes}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {vi.models.detail.galleryHeading(gallery.length)}
+                    </p>
+                    <div>
+                      <input
+                        ref={quickDetailFileRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => void handleQuickDetailUpload(e)}
+                        className="hidden"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isUploading}
+                        onClick={() => quickDetailFileRef.current?.click()}
+                        className="h-8 border-[#0297DE]/40 text-xs font-semibold text-[#0297DE] hover:bg-accent"
+                      >
+                        <Upload className="mr-1.5 h-3.5 w-3.5" />
+                        {isUploading
+                          ? vi.models.fields.uploadingText
+                          : vi.models.detail.quickAddPhotoBtn}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {gallery.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {gallery.map((url, idx) => (
+                        <button
+                          key={`${url}-${idx}`}
+                          type="button"
+                          onClick={() => setLightbox({ model: detailModel, index: idx })}
+                          className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border bg-muted cursor-zoom-in"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt={`${detailModel.name} ${idx + 1}`}
+                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          />
+                          {idx === 0 && (
+                            <span className="absolute left-1.5 top-1.5 rounded bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {vi.models.fields.coverBadge}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+                      Chưa có ảnh nào trong bộ sưu tập của bạn mẫu này.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-5 py-3.5">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => void handleDelete(detailModel)}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  {vi.models.detail.deleteBtn}
+                </Button>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openDuplicateForm(detailModel)}
+                    className="bg-white"
+                  >
+                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    {vi.models.detail.duplicateBtn}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openEditForm(detailModel)}
+                    className="bg-[#0297DE] text-white hover:bg-[#0297DE]/90"
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    {vi.models.detail.editBtn}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* LIGHTBOX XEM PHÓNG TO ẢNH */}
       {lightbox && (() => {
         const gallery = getModelPhotos(lightbox.model);
         const currentUrl = gallery[lightbox.index] ?? gallery[0];
