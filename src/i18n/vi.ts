@@ -588,7 +588,7 @@ models: {
       emptyCta: "Mở danh sách album",
     },
     calendar: {
-      monthHeading: (month: string) => `THÁNG ${month}`,
+      monthHeading: (month: string) => `Tháng ${month}`,
       weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
       prevMonthAria: "Tháng trước",
       nextMonthAria: "Tháng sau",
