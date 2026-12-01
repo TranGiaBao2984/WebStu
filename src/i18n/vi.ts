@@ -741,7 +741,7 @@ models: {
       albums: "Album ảnh",
       clients: "Data khách hàng",
       profileTitle: "Profile",
-      settings: "Giao diện website",
+      settings: "Cài đặt",
       portfolio: "Album mẫu",
     },
     navBottom: {
