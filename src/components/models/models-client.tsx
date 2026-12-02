@@ -152,7 +152,7 @@ const ModelGridCard = memo(function ModelGridCard({
     <Card
       onClick={() => onOpenDetail(model.id)}
       className={cn(
-        "group cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-2xs transition-all hover:border-[#0297DE]/60 hover:shadow-md",
+        "group cursor-pointer gap-0 overflow-hidden rounded-2xl border bg-white py-0 shadow-2xs transition-all hover:border-[#0297DE]/60 hover:shadow-md",
         isChecked ? "border-[#0297DE] ring-2 ring-[#0297DE]/20" : "border-border"
       )}
     >
