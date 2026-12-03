@@ -35,6 +35,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -349,9 +350,10 @@ export function ClientsClient({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="client_source">{vi.clients.source}</Label>
-                  <select
+                  <Select
                     id="client_source"
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0297DE]"
+                    selectSize="sm"
+                    className="rounded-md text-sm"
                     {...form.register("source")}
                   >
                     <option value="">{vi.clients.sourcePlaceholder}</option>
@@ -360,7 +362,7 @@ export function ClientsClient({
                         {src}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">

@@ -19,6 +19,7 @@ import { formatDateTimeVN } from "@/lib/date";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -115,9 +116,9 @@ export function DocumentsClient({
             onSubmit={handleCreate}
             className="flex flex-col gap-3 sm:flex-row"
           >
-            <select
+            <Select
               aria-label={vi.documents.selectBookingPlaceholder}
-              className="flex h-10 flex-1 rounded-xl border border-input bg-card px-3 text-sm shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              wrapperClassName="flex-1"
               value={selectedBookingId}
               onChange={(e) => setSelectedBookingId(e.target.value)}
             >
@@ -128,7 +129,7 @@ export function DocumentsClient({
                   {formatVND(b.total_price)})
                 </option>
               ))}
-            </select>
+            </Select>
             <Button
               type="submit"
               disabled={isPending || !selectedBookingId}

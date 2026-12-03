@@ -33,6 +33,7 @@ import type { BookingListItem } from "@/features/bookings/queries";
 import { VnDateInput } from "@/components/ui/vn-date-time";
 import { formatDateVN } from "@/lib/date";
 import { useToast } from "@/components/ui/toast";
+import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -368,9 +369,10 @@ export function AlbumsClient({
           )}
         </div>
 
-        <select
+        <Select
           aria-label="Lọc theo trạng thái album"
-          className="flex h-10 rounded-xl border border-input bg-card px-3 text-sm font-medium shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          wrapperClassName="w-full sm:w-auto"
+          className="font-medium"
           value={albumStatusFilter}
           onChange={(e) => setAlbumStatusFilter(e.target.value)}
         >
@@ -380,7 +382,7 @@ export function AlbumsClient({
               {ALBUM_STATUS_LABELS[st]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {filteredAlbums.length === 0 ? (
@@ -432,9 +434,11 @@ export function AlbumsClient({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
+                    <Select
                       aria-label={`Trạng thái album ${album.title}`}
-                      className="flex h-8 rounded-lg border border-input bg-background px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      wrapperClassName="w-auto"
+                      selectSize="sm"
+                      className="h-8 rounded-lg font-medium"
                       value={album.status}
                       disabled={isPending}
                       onChange={(e) =>
@@ -453,7 +457,7 @@ export function AlbumsClient({
                           {ALBUM_STATUS_LABELS[st]}
                         </option>
                       ))}
-                    </select>
+                    </Select>
 
                     <a
                       href={album.source_ref}

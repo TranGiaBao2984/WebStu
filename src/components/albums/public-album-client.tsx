@@ -24,7 +24,7 @@ import {
   Copy,
   Check,
   Lock,
-  Sparkles,
+  Images,
   CalendarClock,
   UserRound,
 } from "lucide-react";
@@ -340,7 +340,7 @@ export function PublicAlbumClient({
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-3 w-3" />
+                  <Images className="h-3 w-3" />
                   <span>{vi.albums.public.statusOpen}</span>
                 </>
               )}

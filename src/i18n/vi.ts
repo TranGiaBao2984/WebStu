@@ -752,6 +752,7 @@ export const vi = {
     quickBook: "Đặt lịch",
     welcomeTitle: "Bảng điều khiển Studio",
     welcomeSubtitle: "Quản lý lịch chụp, khách hàng & bàn giao ảnh",
+    workspaceLabel: "Không gian làm việc",
     bottomNav: {
       dashboard: "Tổng quan",
       bookings: "Đặt lịch",
@@ -798,6 +799,9 @@ export const vi = {
       tabAll: "Tất cả",
       tabConcepts: "Concepts",
       tabOutdoor: "Ngoại cảnh",
+      collectionsLabel: "Bộ sưu tập ảnh mẫu",
+      sectionConceptSubtitle: "01 / Studio & Concept",
+      sectionOutdoorSubtitle: "02 / Ánh sáng tự nhiên & Ngoại cảnh",
     },
   },
   privacyPage: {

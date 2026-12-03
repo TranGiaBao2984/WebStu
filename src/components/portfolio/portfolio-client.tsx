@@ -15,7 +15,7 @@ import {
   Link2,
   Loader2,
   Pencil,
-  Sparkles,
+  FolderPlus,
   Trash2,
   Upload,
   X,
@@ -38,6 +38,7 @@ import type {
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
+import { Select } from "@/components/ui/select";
 import { vi } from "@/i18n/vi";
 
 const GROUP_OPTIONS: MainGroup[] = ["Concept", "Ngoại cảnh"];
@@ -676,7 +677,7 @@ export function PortfolioClient({
                   : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <FolderPlus className="h-3.5 w-3.5" />
               {vi.portfolio.client.createAlbumBtn}
             </button>
           </div>
@@ -916,6 +917,7 @@ export function PortfolioClient({
                     type="button"
                     onClick={() => setLightboxIndex(index)}
                     title={vi.portfolio.client.zoomTitle}
+                    aria-label={vi.portfolio.client.zoomTitle}
                     className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-black/80 transition-opacity cursor-pointer"
                   >
                     <ZoomIn className="h-4 w-4" />
@@ -927,6 +929,7 @@ export function PortfolioClient({
                       disabled={index === 0 || isPending}
                       onClick={() => handleMoveIndex(index, index - 1)}
                       title={vi.portfolio.client.movePrevTitle}
+                      aria-label={vi.portfolio.client.movePrevTitle}
                       className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 active:bg-white/30 disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
@@ -956,6 +959,7 @@ export function PortfolioClient({
                       }
                       onClick={() => handleMoveIndex(index, index + 1)}
                       title={vi.portfolio.client.moveNextTitle}
+                      aria-label={vi.portfolio.client.moveNextTitle}
                       className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 active:bg-white/30 disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -990,6 +994,7 @@ export function PortfolioClient({
                       type="button"
                       onClick={() => handleDeletePhoto(photo, index)}
                       title={vi.portfolio.client.deletePhotoBtnTitle}
+                      aria-label={vi.portfolio.client.deletePhotoBtnTitle}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1088,17 +1093,18 @@ export function PortfolioClient({
                 <label className="block text-xs font-medium mb-1">
                   {vi.portfolio.client.mainGroupLabel}
                 </label>
-                <select
+                <Select
+                  aria-label={vi.portfolio.client.mainGroupLabel}
                   value={editGroup}
                   onChange={(e) => setEditGroup(e.target.value as MainGroup)}
-                  className="h-11 sm:h-10 w-full rounded-xl border bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                  className="h-11 sm:h-10"
                 >
                   {GROUP_OPTIONS.map((g) => (
                     <option key={g} value={g}>
                       {g}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div>
@@ -1194,6 +1200,7 @@ export function PortfolioClient({
           <button
             type="button"
             onClick={() => setLightboxIndex(null)}
+            aria-label={vi.customerPage.albumDetail.closeLightboxAria}
             className="absolute right-3 top-3 sm:right-4 sm:top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -1206,6 +1213,7 @@ export function PortfolioClient({
                 e.stopPropagation();
                 setLightboxIndex(lightboxIndex - 1);
               }}
+              aria-label={vi.customerPage.albumDetail.prevPhotoAria}
               className="absolute left-2.5 sm:left-4 z-10 flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
             >
               <ArrowLeft className="h-5 w-5" />
@@ -1233,6 +1241,7 @@ export function PortfolioClient({
                 e.stopPropagation();
                 setLightboxIndex(lightboxIndex + 1);
               }}
+              aria-label={vi.customerPage.albumDetail.nextPhotoAria}
               className="absolute right-2.5 sm:right-4 z-10 flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
             >
               <ArrowRight className="h-5 w-5" />

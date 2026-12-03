@@ -32,6 +32,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VnDateInput, VnTimeInput } from "@/components/ui/vn-date-time";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -262,8 +263,10 @@ export function NewBookingForm({
 
             {clientMode === "existing" ? (
               <div className="space-y-1.5">
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+                <Select
+                  aria-label={vi.bookings.form.selectClientPlaceholder}
+                  selectSize="sm"
+                  className="rounded-md text-sm"
                   {...form.register("client_id")}
                 >
                   <option value="">{vi.bookings.form.selectClientPlaceholder}</option>
@@ -272,7 +275,7 @@ export function NewBookingForm({
                       {c.name} {c.phone ? `(${c.phone})` : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {form.formState.errors.client_id && (
                   <p className="text-xs text-destructive">
                     {form.formState.errors.client_id.message}
@@ -302,8 +305,10 @@ export function NewBookingForm({
                 </div>
                 <div className="space-y-1.5">
                   <Label>{vi.clients.source}</Label>
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+                  <Select
+                    aria-label={vi.clients.source}
+                    selectSize="sm"
+                    className="rounded-md text-sm"
                     {...form.register("new_client_source")}
                   >
                     <option value="">{vi.clients.sourcePlaceholder}</option>
@@ -312,7 +317,7 @@ export function NewBookingForm({
                         {src}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
             )}
@@ -486,8 +491,10 @@ export function NewBookingForm({
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.selectPackage}</Label>
                 <div className="flex gap-2">
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+                  <Select
+                    aria-label={vi.bookings.form.selectPackage}
+                    selectSize="sm"
+                    className="rounded-md text-sm"
                     value={selectedPackageId}
                     onChange={(e) => handlePackageChange(e.target.value)}
                   >
@@ -497,7 +504,7 @@ export function NewBookingForm({
                         {p.name} — {formatVND(p.price)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <Button
                     type="button"
                     size="icon"
@@ -643,8 +650,10 @@ export function NewBookingForm({
               </div>
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.paymentMethod}</Label>
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+                <Select
+                  aria-label={vi.bookings.form.paymentMethod}
+                  selectSize="sm"
+                  className="rounded-md text-sm"
                   {...form.register("deposit_method")}
                 >
                   {vi.bookings.form.methods.map((m) => (
@@ -652,7 +661,7 @@ export function NewBookingForm({
                       {m}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
           </CardContent>

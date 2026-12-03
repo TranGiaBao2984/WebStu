@@ -9,6 +9,7 @@ import {
 } from "@/features/clients/privacy-actions";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Select } from "@/components/ui/select";
 import { vi } from "@/i18n/vi";
 
 interface MinimalClient {
@@ -98,10 +99,11 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <select
+        <Select
+          aria-label={vi.clients.privacy.selectClientPlaceholder}
+          wrapperClassName="flex-1"
           value={selectedId}
           onChange={(e) => setSelectedId(e.target.value)}
-          className="h-10 flex-1 rounded-xl border border-border bg-white px-3.5 text-sm focus:border-[#0297DE] focus:outline-none"
         >
           <option value="">{vi.clients.privacy.selectClientPlaceholder}</option>
           {clients.map((c) => (
@@ -109,7 +111,7 @@ export function ClientPrivacyPanel({ clients }: { clients: MinimalClient[] }) {
               {c.name} ({c.phone || vi.clients.noPhone})
             </option>
           ))}
-        </select>
+        </Select>
 
         <div className="flex flex-wrap items-center gap-2">
           <button

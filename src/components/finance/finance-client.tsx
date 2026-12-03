@@ -26,6 +26,7 @@ import { downloadCsv } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -329,15 +330,15 @@ export function FinanceClient({
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">{vi.finance.client.scopeLabel}</Label>
-                <select
-                  className="flex h-10 w-full rounded-xl border border-input bg-white px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]"
+                <Select
+                  aria-label={vi.finance.client.scopeLabel}
                   value={scope}
                   onChange={(e) => setScope(e.target.value as "booking" | "general" | "capex")}
                 >
                   <option value="general">{vi.finance.scopes.general}</option>
                   <option value="booking">{vi.finance.scopes.booking}</option>
                   <option value="capex">{vi.finance.scopes.capex}</option>
-                </select>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -366,8 +367,9 @@ export function FinanceClient({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3">
                 {scope === "booking" && (
-                  <select
-                    className="flex h-10 rounded-xl border border-input bg-white px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]"
+                  <Select
+                    aria-label={vi.finance.client.bookingOptionPlaceholder}
+                    wrapperClassName="w-auto"
                     value={bookingId}
                     onChange={(e) => setBookingId(e.target.value)}
                   >
@@ -377,7 +379,7 @@ export function FinanceClient({
                         {b.shortCode} - {b.title}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
 
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-foreground">

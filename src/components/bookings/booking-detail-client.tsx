@@ -42,6 +42,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VnDateInput, VnTimeInput } from "@/components/ui/vn-date-time";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -373,15 +374,17 @@ export function BookingDetailClient({
             onSubmit={handleAddPayment}
             className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[160px_1fr_160px_auto]"
           >
-            <select
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+            <Select
+              aria-label="Loại thanh toán"
+              selectSize="sm"
+              className="rounded-md text-sm"
               value={payKind}
               onChange={(e) => setPayKind(e.target.value as "deposit" | "balance" | "refund")}
             >
               <option value="deposit">{vi.bookings.detail.paymentKinds.deposit}</option>
               <option value="balance">{vi.bookings.detail.paymentKinds.balance}</option>
               <option value="refund">{vi.bookings.detail.paymentKinds.refund}</option>
-            </select>
+            </Select>
 
             <Input
               type="text"
@@ -392,8 +395,10 @@ export function BookingDetailClient({
               onChange={(e) => setPayAmount(parseVNDInput(e.target.value))}
             />
 
-            <select
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+            <Select
+              aria-label="Phương thức thanh toán"
+              selectSize="sm"
+              className="rounded-md text-sm"
               value={payMethod}
               onChange={(e) => setPayMethod(e.target.value)}
             >
@@ -402,7 +407,7 @@ export function BookingDetailClient({
                   {m}
                 </option>
               ))}
-            </select>
+            </Select>
 
             <Button type="submit" disabled={isPending}>
               <Plus className="mr-1 h-4 w-4" />
@@ -546,8 +551,10 @@ export function BookingDetailClient({
             onSubmit={handleAddItem}
             className="grid gap-3 rounded-lg border bg-muted/40 p-3 sm:grid-cols-[140px_1fr_150px_auto]"
           >
-            <select
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+            <Select
+              aria-label="Loại hạng mục"
+              selectSize="sm"
+              className="rounded-md text-sm"
               value={itemKind}
               onChange={(e) => {
                 const k = e.target.value as "package" | "custom" | "surcharge";
@@ -560,11 +567,13 @@ export function BookingDetailClient({
               <option value="package">{vi.bookings.detail.itemKinds.package}</option>
               <option value="custom">{vi.bookings.detail.itemKinds.custom}</option>
               <option value="surcharge">{vi.bookings.detail.itemKinds.surcharge}</option>
-            </select>
+            </Select>
 
             {itemKind === "package" ? (
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+              <Select
+                aria-label={vi.bookings.detail.selectPackagePlaceholder}
+                selectSize="sm"
+                className="rounded-md text-sm"
                 value={selectedPkgId}
                 onChange={(e) => {
                   const id = e.target.value;
@@ -582,7 +591,7 @@ export function BookingDetailClient({
                     {p.name} ({formatVND(p.price)})
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : (
               <Input
                 placeholder={vi.bookings.detail.customItemPlaceholder}

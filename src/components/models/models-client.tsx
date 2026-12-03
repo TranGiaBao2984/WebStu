@@ -21,7 +21,7 @@ import {
   Upload,
   X,
   ImagePlus,
-  Sparkles,
+  UsersRound,
   ChevronLeft,
   ChevronRight,
   Star,
@@ -59,6 +59,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -1652,17 +1653,18 @@ export function ModelsClient({
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <select
+          <Select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
             aria-label="Sắp xếp danh sách mẫu"
-            className="h-10 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground focus-visible:border-[#0297DE] focus-visible:outline-none sm:text-sm"
+            wrapperClassName="w-full sm:w-auto"
+            className="text-xs font-semibold sm:text-sm"
           >
             <option value="newest">{vi.models.sort.newest}</option>
             <option value="updated">{vi.models.sort.updated}</option>
             <option value="name_asc">{vi.models.sort.nameAsc}</option>
             <option value="most_photos">{vi.models.sort.mostPhotos}</option>
-          </select>
+          </Select>
 
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -1691,7 +1693,7 @@ export function ModelsClient({
         <Card className="rounded-2xl border-border bg-white">
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-[#0297DE]">
-              <Sparkles className="h-6 w-6" />
+              <UsersRound className="h-6 w-6" />
             </div>
             <p className="max-w-md text-sm text-muted-foreground">
               {initialModels.length === 0 ? vi.models.empty : vi.models.emptyFiltered}
@@ -1794,8 +1796,16 @@ export function ModelsClient({
                   return (
                     <tr
                       key={model.id}
+                      tabIndex={0}
                       onClick={() => setDetailModelId(model.id)}
-                      className="cursor-pointer transition-colors hover:bg-accent/35"
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setDetailModelId(model.id);
+                        }
+                      }}
+                      className="cursor-pointer transition-colors hover:bg-accent/35 focus-visible:bg-accent/35 focus-visible:outline-none"
                     >
                       <td onClick={(e) => e.stopPropagation()} className="px-4 py-3.5">
                         <input

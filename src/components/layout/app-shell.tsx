@@ -6,7 +6,7 @@ import {
   LayoutGrid,
   Compass,
   UsersRound,
-  Sparkles,
+  SlidersHorizontal,
   LogOut,
   Camera,
   Menu,
@@ -41,7 +41,7 @@ const NAV_GROUPS = [
   {
     key: "profile",
     title: vi.appShell.navGroups.profileTitle,
-    icon: Sparkles,
+    icon: SlidersHorizontal,
     items: [
       { href: "/settings", label: vi.appShell.navGroups.settings },
       { href: "/portfolio", label: vi.appShell.navGroups.portfolio },
@@ -251,7 +251,7 @@ export function AppShell({
               className="block truncate text-base font-bold tracking-tight text-foreground"
             />
             <span className="block text-[11px] font-medium text-muted-foreground">
-              Studio Workspace
+              {vi.appShell.workspaceLabel}
             </span>
           </div>
         </div>

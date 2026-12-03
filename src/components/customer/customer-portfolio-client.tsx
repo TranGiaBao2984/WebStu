@@ -178,6 +178,7 @@ export function CustomerPortfolioClient({
 
         <nav className="flex justify-center md:justify-end gap-4 sm:gap-5 text-[11px] sm:text-xs uppercase tracking-widest">
           <button
+            type="button"
             onClick={() => setActiveTab("ALL")}
             className={`pb-1 border-b transition-colors cursor-pointer ${
               activeTab === "ALL"
@@ -188,6 +189,7 @@ export function CustomerPortfolioClient({
             {vi.customerPage.portfolio.tabAll}
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("Concept")}
             className={`pb-1 border-b transition-colors cursor-pointer ${
               activeTab === "Concept"
@@ -198,6 +200,7 @@ export function CustomerPortfolioClient({
             {vi.customerPage.portfolio.tabConcepts}
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("Ngoại cảnh")}
             className={`pb-1 border-b transition-colors cursor-pointer ${
               activeTab === "Ngoại cảnh"
@@ -212,7 +215,7 @@ export function CustomerPortfolioClient({
 
       <div className="text-center pt-8 sm:pt-12 pb-6 sm:pb-10 px-4">
         <p className="text-[11px] sm:text-xs uppercase tracking-[0.2em] text-[#a39e93] mb-2">
-          Portfolio Collections
+          {vi.customerPage.portfolio.collectionsLabel}
         </p>
       </div>
 
@@ -220,7 +223,7 @@ export function CustomerPortfolioClient({
         {(activeTab === "ALL" || activeTab === "Concept") && (
           <GroupSection
             id="concepts-section"
-            subtitle="01 / Studio & Creative"
+            subtitle={vi.customerPage.portfolio.sectionConceptSubtitle}
             title={vi.customerPage.portfolio.tabConcepts}
             albums={conceptAlbums}
             prioritizeFirstRow
@@ -230,7 +233,7 @@ export function CustomerPortfolioClient({
         {(activeTab === "ALL" || activeTab === "Ngoại cảnh") && (
           <GroupSection
             id="outdoor-section"
-            subtitle="02 / Natural Light & Outdoor"
+            subtitle={vi.customerPage.portfolio.sectionOutdoorSubtitle}
             title={vi.customerPage.portfolio.tabOutdoor}
             albums={outdoorAlbums}
             prioritizeFirstRow={activeTab === "Ngoại cảnh"}

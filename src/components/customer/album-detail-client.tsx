@@ -119,10 +119,12 @@ export function AlbumDetailClient({
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 md:gap-0">
             {albumPhotos.map((photo, index) => (
-              <div
+              <button
                 key={photo.id}
+                type="button"
                 onClick={() => setLightboxIndex(index)}
-                className="group relative aspect-2/3 overflow-hidden bg-[#1f1b16] cursor-pointer"
+                aria-label={`${albumName} - ${index + 1}`}
+                className="group relative aspect-2/3 w-full overflow-hidden bg-[#1f1b16] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7F3E4]"
               >
                 <Image
                   src={photo.image_url}
@@ -139,7 +141,7 @@ export function AlbumDetailClient({
                     {String(albumPhotos.length).padStart(2, "0")}
                   </span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
