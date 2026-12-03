@@ -1,7 +1,13 @@
 "use client";
-import { VnDateInput } from "@/components/ui/vn-date-time";
 
-import { useState, useTransition, useMemo } from "react";
+import {
+  useState,
+  useTransition,
+  useMemo,
+  useDeferredValue,
+  useRef,
+  useEffect,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   Images,
@@ -24,6 +30,7 @@ import {
 } from "@/features/albums/actions";
 import type { AlbumWithBooking, AlbumStatusValue } from "@/features/albums/queries";
 import type { BookingListItem } from "@/features/bookings/queries";
+import { VnDateInput } from "@/components/ui/vn-date-time";
 import { formatDateVN } from "@/lib/date";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -31,7 +38,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { vi } from "@/i18n/vi";
 
 const ALBUM_STATUS_LABELS: Record<AlbumStatusValue, string> = vi.albums.statuses;
@@ -60,6 +74,9 @@ export function AlbumsClient({
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const copyLinkTimerRef = useRef<number | null>(null);
+  const copyMsgTimerRef = useRef<number | null>(null);
+
   const [bookingId, setBookingId] = useState("");
   const [bookingQuery, setBookingQuery] = useState("");
   const [showBookingDropdown, setShowBookingDropdown] = useState(false);
@@ -72,8 +89,18 @@ export function AlbumsClient({
   const [albumSearch, setAlbumSearch] = useState("");
   const [albumStatusFilter, setAlbumStatusFilter] = useState<string>("all");
 
+  const deferredBookingQuery = useDeferredValue(bookingQuery);
+  const deferredAlbumSearch = useDeferredValue(albumSearch);
+
+  useEffect(() => {
+    return () => {
+      if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current);
+      if (copyMsgTimerRef.current) window.clearTimeout(copyMsgTimerRef.current);
+    };
+  }, []);
+
   const filteredBookings = useMemo(() => {
-    const q = bookingQuery.trim().toLowerCase();
+    const q = deferredBookingQuery.trim().toLowerCase();
     if (!q) return bookings;
     return bookings.filter(
       (b) =>
@@ -82,10 +109,10 @@ export function AlbumsClient({
         b.title.toLowerCase().includes(q) ||
         b.shortCode.toLowerCase().includes(q)
     );
-  }, [bookings, bookingQuery]);
+  }, [bookings, deferredBookingQuery]);
 
   const filteredAlbums = useMemo(() => {
-    const q = albumSearch.trim().toLowerCase();
+    const q = deferredAlbumSearch.trim().toLowerCase();
     return albums.filter((album) => {
       if (albumStatusFilter !== "all" && album.status !== albumStatusFilter) {
         return false;
@@ -98,7 +125,7 @@ export function AlbumsClient({
         (album.bookingTitle ?? "").toLowerCase().includes(q)
       );
     });
-  }, [albums, albumSearch, albumStatusFilter]);
+  }, [albums, deferredAlbumSearch, albumStatusFilter]);
 
   const handleSelectBooking = (b: BookingListItem) => {
     setBookingId(b.id);
@@ -145,7 +172,8 @@ export function AlbumsClient({
     await navigator.clipboard.writeText(url);
     setCopiedId(album.id);
     toast.success(vi.albums.manage.copiedLinkToast);
-    setTimeout(() => setCopiedId(null), 2000);
+    if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current);
+    copyLinkTimerRef.current = window.setTimeout(() => setCopiedId(null), 2000);
   };
 
   const copyZaloTemplate = async (album: AlbumWithBooking) => {
@@ -172,7 +200,8 @@ export function AlbumsClient({
     await navigator.clipboard.writeText(message);
     setCopiedMsgId(album.id);
     toast.success(vi.albums.manage.copiedMessageToast);
-    setTimeout(() => setCopiedMsgId(null), 2000);
+    if (copyMsgTimerRef.current) window.clearTimeout(copyMsgTimerRef.current);
+    copyMsgTimerRef.current = window.setTimeout(() => setCopiedMsgId(null), 2000);
   };
 
   const copySelectedCodes = async (codes: string[]) => {
@@ -182,12 +211,12 @@ export function AlbumsClient({
 
   return (
     <div className="space-y-6">
-      <Card className="rounded-2xl border-border bg-white shadow-2xs">
+      <Card className="rounded-2xl border-border bg-card shadow-2xs">
         <CardHeader>
-          <CardTitle className="text-base font-bold">{vi.albums.manage.createCardTitle}</CardTitle>
-          <CardDescription>
-            {vi.albums.manage.createCardDesc}
-          </CardDescription>
+          <CardTitle className="text-base font-bold">
+            {vi.albums.manage.createCardTitle}
+          </CardTitle>
+          <CardDescription>{vi.albums.manage.createCardDesc}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleCreate} className="space-y-4">
@@ -195,9 +224,9 @@ export function AlbumsClient({
               <div className="relative space-y-1.5">
                 <Label>{vi.albums.manage.bookingSearchLabel}</Label>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    className="pl-9 pr-8"
+                    className="h-10 rounded-xl pl-9 pr-8"
                     placeholder={vi.albums.manage.bookingSearchPlaceholder}
                     value={bookingQuery}
                     onFocus={() => setShowBookingDropdown(true)}
@@ -212,8 +241,9 @@ export function AlbumsClient({
                     <button
                       type="button"
                       onClick={handleClearBooking}
-                      className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                      aria-label={vi.albums.manage.clearBookingTitle}
                       title={vi.albums.manage.clearBookingTitle}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -221,14 +251,14 @@ export function AlbumsClient({
                 </div>
 
                 {showBookingDropdown && (
-                  <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border bg-background p-1 shadow-lg">
+                  <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg">
                     <button
                       type="button"
                       onMouseDown={() => {
                         handleClearBooking();
                         setShowBookingDropdown(false);
                       }}
-                      className="flex w-full items-center rounded-md px-2.5 py-2 text-left text-xs text-muted-foreground hover:bg-accent"
+                      className="flex w-full cursor-pointer items-center rounded-lg px-2.5 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent"
                     >
                       {vi.albums.manage.noBookingOption}
                     </button>
@@ -242,12 +272,15 @@ export function AlbumsClient({
                           key={b.id}
                           type="button"
                           onMouseDown={() => handleSelectBooking(b)}
-                          className={`flex w-full flex-col rounded-md px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent ${
-                            bookingId === b.id ? "bg-primary/10 font-medium text-primary" : ""
-                          }`}
+                          className={cn(
+                            "flex w-full cursor-pointer flex-col rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent",
+                            bookingId === b.id && "bg-primary/10 font-medium text-primary"
+                          )}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-foreground">{b.clientName}</span>
+                            <span className="font-semibold text-foreground">
+                              {b.clientName}
+                            </span>
                             <span className="font-mono text-xs text-primary">
                               {b.shortCode}
                             </span>
@@ -266,6 +299,7 @@ export function AlbumsClient({
               <div className="space-y-1.5">
                 <Label>{vi.albums.manage.titleLabel}</Label>
                 <Input
+                  className="h-10 rounded-xl"
                   placeholder={vi.albums.manage.titlePlaceholder}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -275,6 +309,7 @@ export function AlbumsClient({
               <div className="space-y-1.5">
                 <Label>{vi.albums.manage.driveLinkLabel}</Label>
                 <Input
+                  className="h-10 rounded-xl"
                   placeholder="https://drive.google.com/drive/folders/..."
                   value={sourceRef}
                   onChange={(e) => setSourceRef(e.target.value)}
@@ -287,6 +322,7 @@ export function AlbumsClient({
                   <Input
                     type="number"
                     min={1}
+                    className="h-10 rounded-xl tabular-nums"
                     placeholder={vi.albums.manage.maxSelectablePlaceholder}
                     value={maxSelectable}
                     onChange={(e) => setMaxSelectable(e.target.value)}
@@ -299,7 +335,11 @@ export function AlbumsClient({
               </div>
             </div>
 
-            <Button type="submit" disabled={isPending} className="h-10 rounded-xl bg-[#0297DE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90 sm:text-sm">
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="h-10 rounded-xl px-4 text-xs font-semibold shadow-2xs sm:text-sm"
+            >
               <Plus className="mr-1.5 h-4 w-4" />
               {vi.albums.manage.createBtn}
             </Button>
@@ -309,9 +349,9 @@ export function AlbumsClient({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="pl-9 pr-8"
+            className="h-10 rounded-xl bg-card pl-9 pr-8"
             placeholder={vi.albums.manage.searchPlaceholder}
             value={albumSearch}
             onChange={(e) => setAlbumSearch(e.target.value)}
@@ -320,7 +360,8 @@ export function AlbumsClient({
             <button
               type="button"
               onClick={() => setAlbumSearch("")}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              aria-label="Xóa từ khóa tìm kiếm"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -328,7 +369,8 @@ export function AlbumsClient({
         </div>
 
         <select
-          className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm"
+          aria-label="Lọc theo trạng thái album"
+          className="flex h-10 rounded-xl border border-input bg-card px-3 text-sm font-medium shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           value={albumStatusFilter}
           onChange={(e) => setAlbumStatusFilter(e.target.value)}
         >
@@ -342,28 +384,40 @@ export function AlbumsClient({
       </div>
 
       {filteredAlbums.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            {albums.length === 0
-              ? vi.albums.manage.emptyNoAlbums
-              : vi.albums.manage.emptyNoMatch}
+        <Card className="rounded-2xl border-dashed border-border bg-card">
+          <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+              <Images className="h-5 w-5" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {albums.length === 0
+                ? vi.albums.manage.emptyNoAlbums
+                : vi.albums.manage.emptyNoMatch}
+            </p>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-4">
           {filteredAlbums.map((album) => (
-            <Card key={album.id} className="rounded-2xl border-border bg-white transition-all hover:border-[#0297DE]/50 hover:shadow-sm">
-              <CardContent className="space-y-4 p-4">
+            <Card
+              key={album.id}
+              className="rounded-2xl border-border bg-card shadow-2xs transition-all hover:border-primary/50 hover:shadow-sm"
+            >
+              <CardContent className="space-y-4 p-4 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Images className="h-4 w-4 text-primary" />
-                      <span className="text-base font-bold">{album.title}</span>
+                      <span className="text-base font-bold text-foreground">
+                        {album.title}
+                      </span>
                       {album.bookingShortCode && (
-                        <Badge variant="outline">{album.bookingShortCode}</Badge>
+                        <Badge variant="outline" className="rounded-lg font-mono">
+                          {album.bookingShortCode}
+                        </Badge>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground tabular-nums">
                       {album.clientName ? vi.albums.manage.clientPrefix(album.clientName) : ""}
                       {vi.albums.manage.limitLabel}{" "}
                       <span className="font-medium text-foreground">
@@ -371,13 +425,16 @@ export function AlbumsClient({
                           ? vi.albums.manage.maxPhotosValue(album.max_selectable)
                           : vi.albums.manage.unlimitedValue}
                       </span>
-                      {album.due_date ? vi.albums.manage.dueDatePrefix(formatDateVN(album.due_date)) : ""}
+                      {album.due_date
+                        ? vi.albums.manage.dueDatePrefix(formatDateVN(album.due_date))
+                        : ""}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <select
-                      className="flex h-8 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
+                      aria-label={`Trạng thái album ${album.title}`}
+                      className="flex h-8 rounded-lg border border-input bg-background px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                       value={album.status}
                       disabled={isPending}
                       onChange={(e) =>
@@ -402,7 +459,7 @@ export function AlbumsClient({
                       href={album.source_ref}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium hover:bg-accent"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium transition-colors hover:bg-accent"
                     >
                       <FolderOpen className="h-3.5 w-3.5" />
                       {vi.albums.manage.driveOriginalBtn}
@@ -414,6 +471,7 @@ export function AlbumsClient({
                           type="button"
                           size="sm"
                           variant="secondary"
+                          className="h-8 rounded-lg"
                           onClick={() => copyShareLink(album)}
                         >
                           {copiedId === album.id ? (
@@ -433,6 +491,7 @@ export function AlbumsClient({
                           type="button"
                           size="sm"
                           variant="outline"
+                          className="h-8 rounded-lg"
                           onClick={() => copyZaloTemplate(album)}
                           title={vi.albums.manage.copyMessageTitle}
                         >
@@ -453,8 +512,9 @@ export function AlbumsClient({
                           href={`/album/${album.share_token}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border text-muted-foreground hover:bg-accent hover:text-foreground"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           title={vi.albums.manage.previewTitle}
+                          aria-label={vi.albums.manage.previewTitle}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
@@ -465,6 +525,7 @@ export function AlbumsClient({
                       type="button"
                       size="icon"
                       variant="ghost"
+                      className="h-8 w-8 rounded-lg"
                       disabled={isPending}
                       onClick={async () => {
                         const confirmed = await confirm({
@@ -484,6 +545,7 @@ export function AlbumsClient({
                         });
                       }}
                       title={vi.albums.manage.regenerateTitle}
+                      aria-label={vi.albums.manage.regenerateTitle}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                     </Button>
@@ -492,7 +554,9 @@ export function AlbumsClient({
                       type="button"
                       size="icon"
                       variant="ghost"
+                      className="h-8 w-8 rounded-lg"
                       disabled={isPending}
+                      aria-label={vi.albums.manage.deleteTitle}
                       onClick={async () => {
                         const confirmed = await confirm({
                           title: vi.albums.manage.deleteTitle,
@@ -517,9 +581,9 @@ export function AlbumsClient({
                   </div>
                 </div>
 
-                <div className="rounded-lg bg-muted/50 p-3 text-sm">
+                <div className="rounded-xl border border-border/60 bg-muted/40 p-3 text-sm">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-muted-foreground">
+                    <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                       {vi.albums.manage.selectedCodesLabel(album.selectedList.length)}
                       {album.max_selectable ? ` / ${album.max_selectable}` : ""})
                     </span>
@@ -528,7 +592,7 @@ export function AlbumsClient({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-7 text-xs"
+                        className="h-7 rounded-lg text-xs"
                         onClick={() => copySelectedCodes(album.selectedList)}
                       >
                         <Copy className="mr-1 h-3 w-3" />
@@ -544,7 +608,11 @@ export function AlbumsClient({
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {album.selectedList.map((code) => (
-                        <Badge key={code} variant="secondary" className="font-mono text-xs">
+                        <Badge
+                          key={code}
+                          variant="secondary"
+                          className="rounded-md font-mono text-xs"
+                        >
                           {code}
                         </Badge>
                       ))}
@@ -552,8 +620,11 @@ export function AlbumsClient({
                   )}
 
                   {album.client_note && (
-                    <p className="mt-2.5 border-t pt-2 text-xs text-foreground">
-                      <span className="font-semibold">{vi.albums.manage.clientNoteLabel}</span> {album.client_note}
+                    <p className="mt-2.5 border-t border-border/60 pt-2 text-xs text-foreground">
+                      <span className="font-semibold">
+                        {vi.albums.manage.clientNoteLabel}
+                      </span>{" "}
+                      {album.client_note}
                     </p>
                   )}
                 </div>

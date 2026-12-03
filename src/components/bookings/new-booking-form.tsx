@@ -230,7 +230,9 @@ export function NewBookingForm({
           <ArrowLeft className="mr-1.5 h-4 w-4" />
           {vi.common.back}
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">{vi.bookings.newBooking}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          {vi.bookings.newBooking}
+        </h1>
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -261,7 +263,7 @@ export function NewBookingForm({
             {clientMode === "existing" ? (
               <div className="space-y-1.5">
                 <select
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
                   {...form.register("client_id")}
                 >
                   <option value="">{vi.bookings.form.selectClientPlaceholder}</option>
@@ -301,7 +303,7 @@ export function NewBookingForm({
                 <div className="space-y-1.5">
                   <Label>{vi.clients.source}</Label>
                   <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
                     {...form.register("new_client_source")}
                   >
                     <option value="">{vi.clients.sourcePlaceholder}</option>
@@ -338,9 +340,9 @@ export function NewBookingForm({
           <CardContent className="space-y-4">
             {/* Khung CRUD Gói dịch vụ trực tiếp & Chọn luôn */}
             {showPackageManager && (
-              <div className="space-y-3 rounded-xl border border-[#0297de]/30 bg-[#eff6fd] p-4">
+              <div className="space-y-3 rounded-xl border border-[#0297DE]/30 bg-accent/60 p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#0297de]">
+                  <p className="text-xs font-bold text-[#0297DE]">
                     {editingPkgId
                       ? vi.bookings.newForm.editPackageHeading
                       : vi.bookings.newForm.addPackageHeading}
@@ -349,7 +351,7 @@ export function NewBookingForm({
                     <button
                       type="button"
                       onClick={resetPkgEditor}
-                      className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                       {vi.bookings.newForm.cancelEditBtn}
@@ -359,6 +361,7 @@ export function NewBookingForm({
 
                 <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
                   <Input
+                    className="bg-white"
                     placeholder={vi.bookings.newForm.packageNamePlaceholder}
                     value={pkgNameInput}
                     onChange={(e) => setPkgNameInput(e.target.value)}
@@ -366,7 +369,7 @@ export function NewBookingForm({
                   <Input
                     type="text"
                     inputMode="numeric"
-                    className="tabular-nums"
+                    className="bg-white tabular-nums"
                     placeholder={vi.bookings.newForm.packagePricePlaceholder}
                     value={formatVNDInput(pkgPriceInput)}
                     onChange={(e) => setPkgPriceInput(parseVNDInput(e.target.value))}
@@ -375,7 +378,7 @@ export function NewBookingForm({
                     type="button"
                     disabled={isPkgPending}
                     onClick={handleSavePackage}
-                    className="bg-[#0297de] text-white hover:bg-[#2573c7]"
+                    className="bg-[#0297DE] text-white hover:bg-[#0297DE]/90"
                   >
                     {editingPkgId ? (
                       <>
@@ -392,7 +395,7 @@ export function NewBookingForm({
                 </div>
 
                 {packageList.length > 0 && (
-                  <div className="divide-y divide-[#d7e8f8] rounded-lg border border-[#d7e8f8] bg-white">
+                  <div className="divide-y divide-border rounded-lg border border-border bg-white">
                     {packageList.map((pkg) => {
                       const isCurrent = selectedPackageId === pkg.id;
                       return (
@@ -400,11 +403,11 @@ export function NewBookingForm({
                           key={pkg.id}
                           className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                         >
-                          <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span className="font-semibold text-slate-800 truncate">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="truncate font-semibold text-foreground">
                               {pkg.name}
                             </span>
-                            <span className="font-bold text-[#0297de]">
+                            <span className="font-bold tabular-nums text-[#0297DE]">
                               {formatVND(pkg.price)}
                             </span>
                             {!pkg.is_active && (
@@ -413,7 +416,7 @@ export function NewBookingForm({
                               </Badge>
                             )}
                             {isCurrent && (
-                              <Badge className="bg-[#0297de] text-white text-[10px]">
+                              <Badge className="bg-[#0297DE] text-[10px] text-white">
                                 {vi.bookings.newForm.selectedBadge}
                               </Badge>
                             )}
@@ -425,7 +428,7 @@ export function NewBookingForm({
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 px-2 text-xs text-[#0297de] hover:bg-[#e3f1fd]"
+                                className="h-7 px-2 text-xs text-[#0297DE] hover:bg-accent"
                                 onClick={() => {
                                   form.setValue("package_id", pkg.id);
                                   form.setValue("title", pkg.name);
@@ -438,11 +441,13 @@ export function NewBookingForm({
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="h-7 px-2 text-xs text-slate-500"
+                              className="h-7 px-2 text-xs text-muted-foreground"
                               disabled={isPkgPending}
                               onClick={() => handleTogglePkgActive(pkg)}
                             >
-                              {pkg.is_active ? vi.bookings.newForm.hideBtn : vi.bookings.newForm.showBtn}
+                              {pkg.is_active
+                                ? vi.bookings.newForm.hideBtn
+                                : vi.bookings.newForm.showBtn}
                             </Button>
                             <Button
                               type="button"
@@ -451,9 +456,10 @@ export function NewBookingForm({
                               className="h-7 w-7"
                               disabled={isPkgPending}
                               onClick={() => startEditPackage(pkg)}
+                              aria-label={vi.bookings.newForm.editPackageTitle}
                               title={vi.bookings.newForm.editPackageTitle}
                             >
-                              <Pencil className="h-3.5 w-3.5 text-slate-600" />
+                              <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
                             </Button>
                             <Button
                               type="button"
@@ -462,6 +468,7 @@ export function NewBookingForm({
                               className="h-7 w-7"
                               disabled={isPkgPending}
                               onClick={() => handleDeletePkg(pkg)}
+                              aria-label={vi.bookings.newForm.deletePackageTitleAttr}
                               title={vi.bookings.newForm.deletePackageTitleAttr}
                             >
                               <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -480,7 +487,7 @@ export function NewBookingForm({
                 <Label>{vi.bookings.form.selectPackage}</Label>
                 <div className="flex gap-2">
                   <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
                     value={selectedPackageId}
                     onChange={(e) => handlePackageChange(e.target.value)}
                   >
@@ -500,9 +507,10 @@ export function NewBookingForm({
                       resetPkgEditor();
                       setShowPackageManager(true);
                     }}
+                    aria-label={vi.bookings.newForm.quickAddPackageTitle}
                     title={vi.bookings.newForm.quickAddPackageTitle}
                   >
-                    <Plus className="h-4 w-4 text-[#0297de]" />
+                    <Plus className="h-4 w-4 text-[#0297DE]" />
                   </Button>
                 </div>
               </div>
@@ -548,7 +556,11 @@ export function NewBookingForm({
 
             <div className="space-y-1.5">
               <Label>{vi.common.note}</Label>
-              <Textarea rows={2} placeholder={vi.bookings.newForm.notePlaceholder} {...form.register("note")} />
+              <Textarea
+                rows={2}
+                placeholder={vi.bookings.newForm.notePlaceholder}
+                {...form.register("note")}
+              />
             </div>
           </CardContent>
         </Card>
@@ -561,15 +573,33 @@ export function NewBookingForm({
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.sessionDate}</Label>
-                <Controller control={form.control} name="session_date" render={({ field }) => <VnDateInput value={field.value ?? ""} onChange={field.onChange} />} />
+                <Controller
+                  control={form.control}
+                  name="session_date"
+                  render={({ field }) => (
+                    <VnDateInput value={field.value ?? ""} onChange={field.onChange} />
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.startTime}</Label>
-                <Controller control={form.control} name="start_time" render={({ field }) => <VnTimeInput value={field.value ?? ""} onChange={field.onChange} />} />
+                <Controller
+                  control={form.control}
+                  name="start_time"
+                  render={({ field }) => (
+                    <VnTimeInput value={field.value ?? ""} onChange={field.onChange} />
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.endTime}</Label>
-                <Controller control={form.control} name="end_time" render={({ field }) => <VnTimeInput value={field.value ?? ""} onChange={field.onChange} />} />
+                <Controller
+                  control={form.control}
+                  name="end_time"
+                  render={({ field }) => (
+                    <VnTimeInput value={field.value ?? ""} onChange={field.onChange} />
+                  )}
+                />
                 {form.formState.errors.end_time && (
                   <p className="text-xs text-destructive">
                     {form.formState.errors.end_time.message}
@@ -614,7 +644,7 @@ export function NewBookingForm({
               <div className="space-y-1.5">
                 <Label>{vi.bookings.form.paymentMethod}</Label>
                 <select
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
                   {...form.register("deposit_method")}
                 >
                   {vi.bookings.form.methods.map((m) => (
@@ -629,7 +659,11 @@ export function NewBookingForm({
         </Card>
 
         <div className="flex gap-3">
-          <Button type="submit" disabled={form.formState.isSubmitting}>
+          <Button
+            type="submit"
+            disabled={form.formState.isSubmitting}
+            className="bg-[#0297DE] text-white hover:bg-[#0297DE]/90"
+          >
             {form.formState.isSubmitting
               ? vi.bookings.form.submittingCreate
               : vi.bookings.form.submitCreate}

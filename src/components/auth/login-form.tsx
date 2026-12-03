@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -36,12 +37,15 @@ export function LoginForm() {
           id="email"
           type="email"
           autoComplete="email"
-          className="h-10 rounded-xl bg-white"
+          aria-invalid={Boolean(form.formState.errors.email)}
+          className="h-10 rounded-xl bg-card"
           placeholder={vi.auth.emailPlaceholder}
           {...form.register("email")}
         />
         {form.formState.errors.email && (
-          <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+          <p className="text-xs text-destructive">
+            {form.formState.errors.email.message}
+          </p>
         )}
       </div>
 
@@ -51,24 +55,30 @@ export function LoginForm() {
           id="password"
           type="password"
           autoComplete="current-password"
-          className="h-10 rounded-xl bg-white"
+          aria-invalid={Boolean(form.formState.errors.password)}
+          className="h-10 rounded-xl bg-card"
           placeholder={vi.auth.passwordPlaceholder}
           {...form.register("password")}
         />
         {form.formState.errors.password && (
-          <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+          <p className="text-xs text-destructive">
+            {form.formState.errors.password.message}
+          </p>
         )}
       </div>
 
       {serverError && (
-        <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+        >
           {serverError}
         </div>
       )}
 
       <Button
         type="submit"
-        className="h-10 w-full rounded-xl bg-[#0297DE] font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90"
+        className="h-10 w-full rounded-xl font-semibold shadow-2xs"
         disabled={form.formState.isSubmitting}
       >
         {form.formState.isSubmitting ? vi.auth.submitting : vi.auth.submit}

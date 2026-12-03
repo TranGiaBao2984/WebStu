@@ -1,6 +1,6 @@
 export default function ModelsLoading() {
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-6 animate-pulse motion-reduce:animate-none">
       {/* Header Skeleton */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
@@ -35,7 +35,7 @@ export default function ModelsLoading() {
         {Array.from({ length: 8 }).map((_, idx) => (
           <div
             key={idx}
-            className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs"
+            className="overflow-hidden rounded-2xl border border-border bg-white"
           >
             <div className="aspect-[3/4] w-full bg-muted/60" />
             <div className="space-y-2.5 p-4">

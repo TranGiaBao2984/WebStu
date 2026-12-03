@@ -273,7 +273,8 @@ export function BookingDetailClient({
         <div className="flex flex-wrap items-center gap-2.5">
           {client && (
             <div className="mr-1 text-sm text-muted-foreground">
-              {vi.bookings.detail.clientPrefix} <span className="font-semibold text-foreground">{client.name}</span>
+              {vi.bookings.detail.clientPrefix}{" "}
+              <span className="font-semibold text-foreground">{client.name}</span>
               {client.phone ? ` — ${client.phone}` : ""}
             </div>
           )}
@@ -346,15 +347,15 @@ export function BookingDetailClient({
               <span className="block text-xs text-muted-foreground">
                 {vi.bookings.detail.totalLabel}
               </span>
-              <span className="text-base font-bold sm:text-lg">
+              <span className="text-base font-bold tabular-nums sm:text-lg">
                 {formatVND(financials.total)}
               </span>
             </div>
             <div>
-              <span className="block text-xs text-muted-foreground">
+              <span className="block text-xs tabular-nums text-muted-foreground">
                 {vi.bookings.detail.paidLabel} ({financials.paidPercent}%)
               </span>
-              <span className="text-base font-bold text-emerald-700 sm:text-lg">
+              <span className="text-base font-bold tabular-nums text-emerald-700 sm:text-lg">
                 {formatVND(financials.paid)}
               </span>
             </div>
@@ -362,7 +363,7 @@ export function BookingDetailClient({
               <span className="block text-xs text-muted-foreground">
                 {vi.bookings.detail.remainingLabel}
               </span>
-              <span className="text-base font-bold text-primary sm:text-lg">
+              <span className="text-base font-bold tabular-nums text-primary sm:text-lg">
                 {formatVND(financials.remaining)}
               </span>
             </div>
@@ -373,7 +374,7 @@ export function BookingDetailClient({
             className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[160px_1fr_160px_auto]"
           >
             <select
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
               value={payKind}
               onChange={(e) => setPayKind(e.target.value as "deposit" | "balance" | "refund")}
             >
@@ -392,7 +393,7 @@ export function BookingDetailClient({
             />
 
             <select
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
               value={payMethod}
               onChange={(e) => setPayMethod(e.target.value)}
             >
@@ -419,11 +420,11 @@ export function BookingDetailClient({
                     <Badge variant={p.kind === "refund" ? "destructive" : "secondary"}>
                       {vi.bookings.detail.paymentKinds[p.kind]}
                     </Badge>
-                    <span className="ml-2 font-semibold">
+                    <span className="ml-2 font-semibold tabular-nums">
                       {p.kind === "refund" ? "-" : "+"}
                       {formatVND(p.amount)}
                     </span>
-                    <span className="ml-2 text-xs text-muted-foreground">
+                    <span className="ml-2 text-xs tabular-nums text-muted-foreground">
                       ({p.method || "—"} • {formatDateTimeVN(p.paid_at)})
                     </span>
                   </div>
@@ -432,6 +433,8 @@ export function BookingDetailClient({
                     size="icon"
                     variant="ghost"
                     disabled={isPending}
+                    aria-label={vi.common.delete}
+                    title={vi.common.delete}
                     onClick={() =>
                       startTransition(async () => {
                         const res = await deletePaymentAction(booking.id, p.id);
@@ -498,7 +501,7 @@ export function BookingDetailClient({
               {sessions.map((s) => (
                 <div key={s.id} className="flex items-center justify-between gap-2 p-3 text-sm">
                   <div className="space-y-0.5">
-                    <p className="font-semibold text-primary">
+                    <p className="font-semibold tabular-nums text-primary">
                       {formatDateVN(s.startIso)} • {formatTimeVN(s.startIso)} –{" "}
                       {formatTimeVN(s.endIso)}
                     </p>
@@ -512,6 +515,8 @@ export function BookingDetailClient({
                     size="icon"
                     variant="ghost"
                     disabled={isPending}
+                    aria-label={vi.common.delete}
+                    title={vi.common.delete}
                     onClick={() =>
                       startTransition(async () => {
                         const res = await deleteBookingSessionAction(booking.id, s.id);
@@ -542,7 +547,7 @@ export function BookingDetailClient({
             className="grid gap-3 rounded-lg border bg-muted/40 p-3 sm:grid-cols-[140px_1fr_150px_auto]"
           >
             <select
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
               value={itemKind}
               onChange={(e) => {
                 const k = e.target.value as "package" | "custom" | "surcharge";
@@ -559,7 +564,7 @@ export function BookingDetailClient({
 
             {itemKind === "package" ? (
               <select
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
                 value={selectedPkgId}
                 onChange={(e) => {
                   const id = e.target.value;
@@ -613,12 +618,14 @@ export function BookingDetailClient({
                     <span className="font-medium">{it.name}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold">{formatVND(it.amount)}</span>
+                    <span className="font-semibold tabular-nums">{formatVND(it.amount)}</span>
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
                       disabled={isPending}
+                      aria-label={vi.common.delete}
+                      title={vi.common.delete}
                       onClick={() =>
                         startTransition(async () => {
                           const res = await deleteBookingItemAction(booking.id, it.id);

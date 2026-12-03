@@ -1,5 +1,14 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  useDeferredValue,
+} from "react";
 import {
   Camera,
   ExternalLink,
@@ -79,8 +88,17 @@ export function PublicAlbumClient({
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  const copyTimerRef = useRef<number | null>(null);
+  const deferredFilterQuery = useDeferredValue(filterQuery);
+
   const isLocked = status !== "awaiting_client" && status !== "client_selecting";
   const maxAllowed = album.max_selectable;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const rawDraftJson = useSyncExternalStore(
     emptySubscribe,
@@ -145,7 +163,7 @@ export function PublicAlbumClient({
   const bulkDetectedTokens = useMemo(() => tokenizeCodes(bulkInput), [bulkInput]);
 
   const displayedCodes = useMemo(() => {
-    const q = filterQuery.trim().toLowerCase();
+    const q = deferredFilterQuery.trim().toLowerCase();
     const indexed = activeSelected.map((code, idx) => ({ code, index: idx + 1 }));
     const filtered = q
       ? indexed.filter((item) => item.code.toLowerCase().includes(q))
@@ -157,7 +175,7 @@ export function PublicAlbumClient({
       );
     }
     return filtered;
-  }, [activeSelected, filterQuery, sortOrder]);
+  }, [activeSelected, deferredFilterQuery, sortOrder]);
 
   const progressPercent = useMemo(() => {
     if (!maxAllowed || maxAllowed <= 0) return 0;
@@ -230,7 +248,8 @@ export function PublicAlbumClient({
     await navigator.clipboard.writeText(activeSelected.join(", "));
     setCopiedCodes(true);
     toast.success(vi.albums.public.copiedListToast(activeSelected.length));
-    window.setTimeout(() => setCopiedCodes(false), 2000);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedCodes(false), 2000);
   };
 
   const handleSaveOrSubmit = async (finalize: boolean) => {
@@ -264,7 +283,7 @@ export function PublicAlbumClient({
         try {
           window.localStorage.removeItem(draftStorageKey);
         } catch {
-          // ignore
+          // Bỏ qua nếu trình duyệt chặn localStorage
         }
         const msg = vi.albums.public.finalizedToast;
         setSubmittedNotice(msg);
@@ -280,12 +299,12 @@ export function PublicAlbumClient({
   const recentSet = useMemo(() => new Set(recentlyAdded), [recentlyAdded]);
 
   return (
-    <div className="min-h-screen bg-background pb-6 sm:pb-12">
+    <div className="min-h-screen bg-background pb-24 sm:pb-12">
       {/* Sticky Studio Header */}
       <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-2xs">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-2xs">
               <Camera className="h-4.5 w-4.5" />
             </div>
             <div className="min-w-0">
@@ -295,7 +314,7 @@ export function PublicAlbumClient({
               {album.studio_phone && (
                 <a
                   href={`tel:${album.studio_phone}`}
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
                 >
                   <Phone className="h-3 w-3 shrink-0" />
                   <span className="tabular-nums">{album.studio_phone}</span>
@@ -332,7 +351,7 @@ export function PublicAlbumClient({
 
       <div className="mx-auto max-w-3xl space-y-5 px-3.5 pt-5 sm:space-y-6 sm:px-6 sm:pt-8">
         {/* Album Hero & Tiến độ chọn ảnh */}
-        <Card className="overflow-hidden rounded-2xl border-border bg-card">
+        <Card className="overflow-hidden rounded-2xl border-border bg-card shadow-2xs">
           <CardContent className="space-y-5 p-4 sm:p-6">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -343,7 +362,7 @@ export function PublicAlbumClient({
                   </span>
                 )}
                 {album.due_date ? (
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
                     <CalendarClock className="h-3.5 w-3.5 text-primary" />
                     {vi.albums.public.dueDatePrefix(formatDateVN(album.due_date))}
                   </span>
@@ -457,7 +476,7 @@ export function PublicAlbumClient({
         </Card>
 
         {/* Bước 2: Nhập mã ảnh & Bộ lọc danh sách đã chọn */}
-        <Card className="rounded-2xl border-border bg-card">
+        <Card className="rounded-2xl border-border bg-card shadow-2xs">
           <CardContent className="space-y-5 p-4 sm:p-6">
             {!isLocked && (
               <div className="space-y-4">
@@ -478,7 +497,7 @@ export function PublicAlbumClient({
                           type="button"
                           onClick={() => setSingleInput("")}
                           aria-label={vi.albums.public.removeCodeAria(singleInput)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -487,7 +506,7 @@ export function PublicAlbumClient({
                     <Button
                       type="submit"
                       disabled={!singleInput.trim()}
-                      className="h-11 shrink-0 rounded-xl px-4 font-semibold sm:h-10"
+                      className="h-11 shrink-0 rounded-xl px-4 font-semibold shadow-2xs sm:h-10"
                     >
                       <Plus className="mr-1.5 h-4 w-4" />
                       {vi.albums.public.addCodeBtn}
@@ -598,7 +617,8 @@ export function PublicAlbumClient({
                     <button
                       type="button"
                       onClick={() => setFilterQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      aria-label="Xóa bộ lọc mã ảnh"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -661,7 +681,7 @@ export function PublicAlbumClient({
                             type="button"
                             onClick={() => removeCode(code)}
                             aria-label={vi.albums.public.removeCodeAria(code)}
-                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:scale-90 cursor-pointer"
+                            className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:scale-90"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>

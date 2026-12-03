@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Calendar, Phone, Trash2, FileText, X } from "lucide-react";
+import { Plus, Search, Calendar, Phone, Trash2, FileText, X, CalendarCheck2 } from "lucide-react";
 import { BOOKING_STATUSES } from "@/features/bookings/schema";
 import { deleteBookingAction } from "@/features/bookings/actions";
 import { syncBookingDocumentAction } from "@/features/documents/actions";
@@ -21,6 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+const PAGE_BATCH_SIZE = 30;
+
 export function BookingsListClient({
   initialBookings,
   activeStatus,
@@ -35,8 +37,12 @@ export function BookingsListClient({
   const router = useRouter();
   const { toast } = useToast();
   const { confirm } = useConfirm();
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
   const [selectedStatus, setSelectedStatus] = useState(activeStatus || "all");
   const [search, setSearch] = useState(initialSearch);
+  const deferredSearch = useDeferredValue(search);
+  const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
   const [previewDocId, setPreviewDocId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -55,9 +61,9 @@ export function BookingsListClient({
     [documents, previewDocId]
   );
 
-  // Đếm số lượng từng trạng thái (theo từ khóa tìm kiếm hiện tại) để hiển thị badge trực quan
+  // Đếm số lượng từng trạng thái theo từ khóa tìm kiếm hiện tại
   const statusCounts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const counts: Record<string, number> = { all: 0 };
     for (const st of BOOKING_STATUSES) counts[st] = 0;
 
@@ -75,11 +81,11 @@ export function BookingsListClient({
       counts[b.status] = (counts[b.status] ?? 0) + 1;
     }
     return counts;
-  }, [initialBookings, search]);
+  }, [initialBookings, deferredSearch]);
 
-  // Lọc danh sách tức thì ngay trên Client (0ms network round-trip)
+  // Lọc danh sách tức thì ngay trên Client
   const filteredBookings = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return initialBookings.filter((b) => {
       if (selectedStatus !== "all" && b.status !== selectedStatus) {
         return false;
@@ -93,7 +99,29 @@ export function BookingsListClient({
         (b.clientPhone ?? "").toLowerCase().includes(q)
       );
     });
-  }, [initialBookings, search, selectedStatus]);
+  }, [initialBookings, deferredSearch, selectedStatus]);
+
+  const visibleBookings = useMemo(
+    () => filteredBookings.slice(0, visibleCount),
+    [filteredBookings, visibleCount]
+  );
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || visibleCount >= filteredBookings.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(filteredBookings.length, prev + PAGE_BATCH_SIZE));
+        }
+      },
+      { rootMargin: "320px" }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [filteredBookings.length, visibleCount]);
 
   const syncUrlParams = (nextStatus: string, nextSearch: string) => {
     if (typeof window === "undefined") return;
@@ -107,11 +135,13 @@ export function BookingsListClient({
 
   const handleSelectStatus = (nextStatus: string) => {
     setSelectedStatus(nextStatus);
+    setVisibleCount(PAGE_BATCH_SIZE);
     syncUrlParams(nextStatus, search);
   };
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
+    setVisibleCount(PAGE_BATCH_SIZE);
     syncUrlParams(selectedStatus, value);
   };
 
@@ -158,9 +188,9 @@ export function BookingsListClient({
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="pl-9 pr-9 bg-white"
+            className="h-10 rounded-xl border-border bg-white pl-9 pr-9"
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={vi.bookings.searchPlaceholder}
@@ -170,7 +200,7 @@ export function BookingsListClient({
               type="button"
               onClick={() => handleSearchChange("")}
               aria-label={vi.common.cancel}
-              className="absolute right-2.5 top-2 flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+              className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -181,7 +211,7 @@ export function BookingsListClient({
           href="/bookings/new"
           className={cn(
             buttonVariants(),
-            "bg-[#0297DE] text-white hover:bg-[#0297DE]/90"
+            "h-10 rounded-xl bg-[#0297DE] px-4 text-white hover:bg-[#0297DE]/90"
           )}
         >
           <Plus className="mr-1.5 h-4 w-4" />
@@ -248,89 +278,139 @@ export function BookingsListClient({
       </div>
 
       {filteredBookings.length === 0 ? (
-        <Card className="bg-white">
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            {vi.bookings.empty}
+        <Card className="rounded-2xl border-border bg-white">
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-[#0297DE]">
+              <CalendarCheck2 className="h-5 w-5" />
+            </div>
+            <p className="max-w-md text-sm text-muted-foreground">{vi.bookings.empty}</p>
+            {initialBookings.length === 0 ? (
+              <Link
+                href="/bookings/new"
+                className={cn(
+                  buttonVariants({ size: "sm" }),
+                  "mt-1 rounded-xl bg-[#0297DE] text-xs font-semibold text-white hover:bg-[#0297DE]/90"
+                )}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                {vi.bookings.newBooking}
+              </Link>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSelectedStatus("all");
+                  setSearch("");
+                  syncUrlParams("all", "");
+                }}
+                className="mt-1 rounded-xl bg-white text-xs font-semibold"
+              >
+                Đặt lại bộ lọc
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {filteredBookings.map((b) => {
-            const doc = docByBookingId.get(b.id);
-            return (
-              <Link key={b.id} href={`/bookings/${b.id}`} prefetch={true} className="block">
-                <Card className="rounded-2xl border-border bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0297DE]/60 hover:shadow-sm">
-                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-[#0297DE]">
-                          {b.shortCode}
-                        </span>
-                        <BookingStatusBadge status={b.status} />
-                        <span className="font-semibold">{b.title}</span>
+        <>
+          <div className="space-y-3">
+            {visibleBookings.map((b) => {
+              const doc = docByBookingId.get(b.id);
+              return (
+                <Link key={b.id} href={`/bookings/${b.id}`} prefetch={true} className="block">
+                  <Card className="rounded-2xl border-border bg-white transition-colors duration-150 hover:border-[#0297DE]/60">
+                    <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-[#0297DE]">
+                            {b.shortCode}
+                          </span>
+                          <BookingStatusBadge status={b.status} />
+                          <span className="font-semibold text-foreground">{b.title}</span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground">{b.clientName}</span>
+                          {b.clientPhone && (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Phone className="h-3 w-3" />
+                              {b.clientPhone}
+                            </span>
+                          )}
+                          {b.nextSessionStart && (
+                            <span className="inline-flex items-center gap-1 tabular-nums text-[#0297DE]">
+                              <Calendar className="h-3 w-3" />
+                              {formatDateTimeVN(b.nextSessionStart)}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{b.clientName}</span>
-                        {b.clientPhone && (
-                          <span className="inline-flex items-center gap-1">
-                            <Phone className="h-3 w-3" />
-                            {b.clientPhone}
-                          </span>
+                      <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5 sm:border-t-0 sm:pt-0 sm:text-right">
+                        <div>
+                          <p className="text-xs tabular-nums text-muted-foreground">
+                            {vi.bookings.list.paidAmount(formatVND(b.paid), b.paidPercent)}
+                          </p>
+                          <p className="text-sm font-bold tabular-nums text-foreground">
+                            {formatVND(b.total_price)}
+                          </p>
+                        </div>
+                        <div className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium tabular-nums">
+                          {vi.bookings.list.remainingAmount(formatVND(b.remaining))}
+                        </div>
+                        {doc && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setPreviewDocId(doc.id);
+                            }}
+                            aria-label={vi.bookings.list.viewDocAria}
+                            title={vi.bookings.list.viewDocTitle(doc.code)}
+                          >
+                            <FileText className="h-4 w-4 text-[#0297DE]" />
+                          </Button>
                         )}
-                        {b.nextSessionStart && (
-                          <span className="inline-flex items-center gap-1 text-[#0297DE]">
-                            <Calendar className="h-3 w-3" />
-                            {formatDateTimeVN(b.nextSessionStart)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 border-t pt-2.5 sm:border-t-0 sm:pt-0 sm:text-right">
-                      <div>
-                        <p className="text-xs text-muted-foreground">
-                          {vi.bookings.list.paidAmount(formatVND(b.paid), b.paidPercent)}
-                        </p>
-                        <p className="text-sm font-bold tabular-nums">{formatVND(b.total_price)}</p>
-                      </div>
-                      <div className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium">
-                        {vi.bookings.list.remainingAmount(formatVND(b.remaining))}
-                      </div>
-                      {doc && (
                         <Button
                           type="button"
                           size="icon"
                           variant="ghost"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setPreviewDocId(doc.id);
-                          }}
-                          aria-label={vi.bookings.list.viewDocAria}
-                          title={vi.bookings.list.viewDocTitle(doc.code)}
+                          disabled={isPending}
+                          onClick={(e) => handleDeleteBooking(e, b)}
+                          aria-label={vi.bookings.list.deleteAria}
+                          title={vi.bookings.list.deleteAria}
                         >
-                          <FileText className="h-4 w-4 text-[#0297DE]" />
+                          <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        disabled={isPending}
-                        onClick={(e) => handleDeleteBooking(e, b)}
-                        aria-label={vi.bookings.list.deleteAria}
-                        title={vi.bookings.list.deleteAria}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+
+          {visibleCount < filteredBookings.length && (
+            <div ref={loadMoreRef} className="flex justify-center pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  setVisibleCount((prev) =>
+                    Math.min(filteredBookings.length, prev + PAGE_BATCH_SIZE)
+                  )
+                }
+                className="rounded-xl bg-white text-xs font-semibold text-[#0297DE] hover:bg-accent"
+              >
+                Hiển thị thêm ({filteredBookings.length - visibleCount} lịch hẹn)
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {activePreviewDoc && (

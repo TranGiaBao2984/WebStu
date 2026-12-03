@@ -72,10 +72,6 @@ function getModelPhotos(m: StudioModelItem): string[] {
   );
 }
 
-/**
- * Ảnh chân dung tối ưu: ưu tiên tải sớm cho 4 thẻ đầu tiên, lazy-load thẻ bên dưới,
- * giải mã bất đồng bộ và hiển thị shimmer mượt khi đang tải.
- */
 function ModelPortraitImage({
   src,
   alt,
@@ -110,10 +106,361 @@ function ModelPortraitImage({
         fetchPriority={priority ? "high" : "auto"}
         onError={() => setFailedSrc(src)}
         className={cn(
-          "relative z-10 h-full w-full object-cover object-top transition-transform duration-300",
+          "relative z-10 h-full w-full object-cover object-top transition-transform duration-300 motion-reduce:transition-none",
           className
         )}
       />
+    </div>
+  );
+}
+
+/**
+ * Lightbox xem ảnh hỗ trợ vuốt/kéo theo ngón tay trực tiếp trên mobile (real-time drag track),
+ * phím mũi tên + ESC trên desktop và thanh chấm chọn nhanh.
+ */
+function ModelPhotoLightbox({
+  model,
+  initialIndex,
+  onClose,
+}: {
+  model: StudioModelItem;
+  initialIndex: number;
+  onClose: () => void;
+}) {
+  const gallery = useMemo(() => getModelPhotos(model), [model]);
+  const [index, setIndex] = useState(() =>
+    Math.min(Math.max(0, initialIndex), Math.max(0, gallery.length - 1))
+  );
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [snapDirection, setSnapDirection] = useState<"prev" | "next" | "reset" | null>(null);
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const gestureRef = useRef<{
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    startTime: number;
+    lockedAxis: "x" | "y" | null;
+  }>({
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    lockedAxis: null,
+  });
+
+  const hasMultiple = gallery.length > 1;
+  const prevIndex = (index - 1 + gallery.length) % gallery.length;
+  const nextIndex = (index + 1) % gallery.length;
+
+  const commitSnap = useCallback(
+    (dir: "prev" | "next" | "reset" | null) => {
+      if (!dir) return;
+      if (dir === "next" && gallery.length > 1) {
+        setIndex((prev) => (prev + 1) % gallery.length);
+      } else if (dir === "prev" && gallery.length > 1) {
+        setIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+      }
+      setSnapDirection(null);
+      setDragOffset(0);
+    },
+    [gallery.length]
+  );
+
+  // Fallback timer phòng trường hợp prefers-reduced-motion tắt transitionend
+  useEffect(() => {
+    if (!snapDirection) return;
+    const timer = window.setTimeout(() => {
+      commitSnap(snapDirection);
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [snapDirection, commitSnap]);
+
+  // Khóa cuộn nền + hỗ trợ phím mũi tên trái/phải & ESC
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      } else if (e.key === "ArrowRight" && hasMultiple && !snapDirection) {
+        setIndex((prev) => (prev + 1) % gallery.length);
+      } else if (e.key === "ArrowLeft" && hasMultiple && !snapDirection) {
+        setIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [gallery.length, hasMultiple, onClose, snapDirection]);
+
+  // Preload ảnh kế tiếp & ảnh trước đó
+  useEffect(() => {
+    if (!hasMultiple) return;
+    const preloadNext = new Image();
+    preloadNext.src = gallery[nextIndex];
+    const preloadPrev = new Image();
+    preloadPrev.src = gallery[prevIndex];
+  }, [gallery, hasMultiple, nextIndex, prevIndex]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (snapDirection !== null) return;
+
+    gestureRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startTime: performance.now(),
+      lockedAxis: null,
+    };
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Bỏ qua nếu trình duyệt không hỗ trợ capture
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gestureRef.current;
+    if (g.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+
+    if (g.lockedAxis === null) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        g.lockedAxis = "x";
+        setIsDragging(true);
+      } else {
+        g.lockedAxis = "y";
+        return;
+      }
+    }
+
+    if (g.lockedAxis === "x") {
+      setDragOffset(hasMultiple ? dx : dx * 0.22);
+    }
+  };
+
+  const finishGesture = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gestureRef.current;
+    if (g.pointerId !== e.pointerId) return;
+
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+
+    const wasHorizontal = g.lockedAxis === "x";
+    g.pointerId = null;
+    g.lockedAxis = null;
+    setIsDragging(false);
+
+    if (!wasHorizontal) {
+      setDragOffset(0);
+      return;
+    }
+
+    const width = viewportRef.current?.clientWidth || 320;
+    const dt = Math.max(1, performance.now() - g.startTime);
+    const velocity = dragOffset / dt;
+    const threshold = Math.min(72, width * 0.18);
+
+    if (hasMultiple && (dragOffset < -threshold || velocity < -0.35)) {
+      setSnapDirection("next");
+      setDragOffset(-width);
+    } else if (hasMultiple && (dragOffset > threshold || velocity > 0.35)) {
+      setSnapDirection("prev");
+      setDragOffset(width);
+    } else {
+      setSnapDirection("reset");
+      setDragOffset(0);
+    }
+  };
+
+  const triggerStepSlide = (dir: "prev" | "next") => {
+    if (!hasMultiple || snapDirection !== null || isDragging) return;
+    const width = viewportRef.current?.clientWidth || 320;
+    setSnapDirection(dir);
+    setDragOffset(dir === "next" ? -width : width);
+  };
+
+  if (gallery.length === 0) return null;
+
+  const trackTransform = hasMultiple
+    ? `translate3d(calc(-100% + ${dragOffset}px), 0, 0)`
+    : `translate3d(${dragOffset}px, 0, 0)`;
+
+  return (
+    <div
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${model.name} (${index + 1}/${gallery.length})`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-xs sm:p-5"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-white p-3 shadow-2xl sm:p-4"
+      >
+        {/* Thanh tiêu đề Lightbox */}
+        <div className="mb-2.5 flex w-full items-center justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-foreground sm:text-base">
+              {model.name}
+            </p>
+            <p className="text-xs tabular-nums text-muted-foreground">
+              Ảnh {index + 1} / {gallery.length}
+              {hasMultiple && (
+                <span className="ml-2 text-[#0297DE] sm:hidden">• Vuốt ngang để chuyển ảnh</span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng trình xem ảnh"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Khung vuốt chuyển ảnh */}
+        <div
+          ref={viewportRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishGesture}
+          onPointerCancel={finishGesture}
+          className={cn(
+            "relative flex w-full flex-1 select-none items-center overflow-hidden rounded-xl bg-muted/40 touch-pan-y",
+            isDragging ? "cursor-grabbing" : hasMultiple ? "cursor-grab" : "cursor-default"
+          )}
+        >
+          <div
+            onTransitionEnd={(e) => {
+              if (e.target === e.currentTarget && e.propertyName === "transform") {
+                commitSnap(snapDirection);
+              }
+            }}
+            style={{
+              transform: trackTransform,
+              transition:
+                snapDirection !== null
+                  ? "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
+                  : "none",
+            }}
+            className="flex h-full w-full will-change-transform"
+          >
+            {hasMultiple ? (
+              <>
+                <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={gallery[prevIndex]}
+                    alt={`${model.name} ${prevIndex + 1}`}
+                    draggable={false}
+                    decoding="async"
+                    className="pointer-events-none max-h-full w-auto rounded-lg object-contain"
+                  />
+                </div>
+                <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={gallery[index]}
+                    alt={`${model.name} ${index + 1}`}
+                    draggable={false}
+                    decoding="async"
+                    className="pointer-events-none max-h-full w-auto rounded-lg object-contain"
+                  />
+                </div>
+                <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={gallery[nextIndex]}
+                    alt={`${model.name} ${nextIndex + 1}`}
+                    draggable={false}
+                    decoding="async"
+                    className="pointer-events-none max-h-full w-auto rounded-lg object-contain"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={gallery[0]}
+                  alt={model.name}
+                  draggable={false}
+                  decoding="async"
+                  className="pointer-events-none max-h-full w-auto rounded-lg object-contain"
+                />
+              </div>
+            )}
+          </div>
+
+          {hasMultiple && (
+            <>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => triggerStepSlide("prev")}
+                aria-label="Ảnh trước"
+                className="absolute left-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-border/80 bg-white/95 text-foreground shadow-sm hover:bg-white hover:text-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE] cursor-pointer"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => triggerStepSlide("next")}
+                aria-label="Ảnh tiếp theo"
+                className="absolute right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-border/80 bg-white/95 text-foreground shadow-sm hover:bg-white hover:text-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE] cursor-pointer"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Thanh chấm chỉ báo vị trí ảnh */}
+        {hasMultiple && (
+          <div className="mt-2.5 flex items-center justify-center gap-1.5 overflow-x-auto py-1">
+            {gallery.map((_, dotIdx) => {
+              const active = dotIdx === index;
+              return (
+                <button
+                  key={dotIdx}
+                  type="button"
+                  onClick={() => {
+                    if (snapDirection === null) {
+                      setIndex(dotIdx);
+                      setDragOffset(0);
+                    }
+                  }}
+                  aria-label={`Xem ảnh ${dotIdx + 1}`}
+                  className={cn(
+                    "h-2 rounded-full transition-all cursor-pointer",
+                    active
+                      ? "w-5 bg-[#0297DE]"
+                      : "w-2 bg-border hover:bg-[#0297DE]/50"
+                  )}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -152,7 +499,7 @@ const ModelGridCard = memo(function ModelGridCard({
     <Card
       onClick={() => onOpenDetail(model.id)}
       className={cn(
-        "group cursor-pointer gap-0 overflow-hidden rounded-2xl border bg-white py-0 shadow-2xs transition-all hover:border-[#0297DE]/60 hover:shadow-md",
+        "group cursor-pointer gap-0 overflow-hidden rounded-2xl border bg-white py-0 transition-colors hover:border-[#0297DE]/60",
         isChecked ? "border-[#0297DE] ring-2 ring-[#0297DE]/20" : "border-border"
       )}
     >
@@ -162,7 +509,7 @@ const ModelGridCard = memo(function ModelGridCard({
             src={cover}
             alt={model.name}
             priority={priority}
-            className="group-hover:scale-105"
+            className="group-hover:scale-[1.03]"
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -171,13 +518,13 @@ const ModelGridCard = memo(function ModelGridCard({
           </div>
         )}
 
-        <div onClick={(e) => e.stopPropagation()} className="absolute left-2.5 top-2.5">
+        <div onClick={(e) => e.stopPropagation()} className="absolute left-2.5 top-2.5 z-20">
           <input
             type="checkbox"
             checked={isChecked}
             onChange={() => onToggleSelect(model.id)}
             aria-label={`Chọn ${model.name}`}
-            className="h-4 w-4 rounded border-border accent-[#0297DE] shadow-xs cursor-pointer"
+            className="h-4 w-4 rounded border-border accent-[#0297DE] shadow-2xs cursor-pointer"
           />
         </div>
 
@@ -188,7 +535,7 @@ const ModelGridCard = memo(function ModelGridCard({
               e.stopPropagation();
               onOpenLightbox(model, 0);
             }}
-            className="absolute bottom-2.5 right-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-2xs hover:bg-black/85 cursor-pointer"
+            className="absolute bottom-2.5 right-2.5 z-20 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-2xs hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
           >
             {vi.models.card.photoCount(modelPhotos.length)}
           </button>
@@ -196,12 +543,13 @@ const ModelGridCard = memo(function ModelGridCard({
 
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-xl bg-white/95 p-1 shadow-xs backdrop-blur-2xs"
+          className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1 rounded-xl border border-border/60 bg-white/95 p-1 shadow-xs backdrop-blur-2xs transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
         >
           <button
             type="button"
             onClick={() => onOpenDetail(model.id)}
             title={vi.models.card.viewDetail}
+            aria-label={vi.models.card.viewDetail}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5" />
@@ -210,6 +558,7 @@ const ModelGridCard = memo(function ModelGridCard({
             type="button"
             onClick={() => onOpenEdit(model)}
             title={vi.common.edit}
+            aria-label={vi.common.edit}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -219,6 +568,7 @@ const ModelGridCard = memo(function ModelGridCard({
             disabled={isPending}
             onClick={() => onDelete(model)}
             title={vi.common.delete}
+            aria-label={vi.common.delete}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -226,7 +576,7 @@ const ModelGridCard = memo(function ModelGridCard({
         </div>
       </div>
 
-      <CardContent className="space-y-2.5 p-4">
+      <CardContent className="space-y-2 p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="truncate text-base font-bold text-foreground group-hover:text-[#0297DE]">
             {model.name}
@@ -257,6 +607,7 @@ const ModelGridCard = memo(function ModelGridCard({
                 e.stopPropagation();
                 onCopyPhone(model);
               }}
+              aria-label={vi.models.detail.copyPhoneBtn}
               className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
             >
               {copiedPhoneId === model.id ? (
@@ -354,7 +705,6 @@ export function ModelsClient({
     [detailModelId, initialModels]
   );
 
-  // Danh sách tag phong cách lấy từ bảng studio_model_styles + các tag tự do trên từng mẫu
   const { availableStyles, styleCounts } = useMemo(() => {
     const orderedNames: string[] = [];
     const seen = new Set<string>();
@@ -392,7 +742,6 @@ export function ModelsClient({
       ? selectedStyle
       : "all";
 
-  // Lọc và sắp xếp tức thì trên Client
   const filteredModels = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     const list = initialModels.filter((m) => {
@@ -427,7 +776,6 @@ export function ModelsClient({
     [filteredModels, visibleCount]
   );
 
-  // Tự động nạp thêm thẻ khi cuộn xuống gần cuối trang
   useEffect(() => {
     const target = loadMoreRef.current;
     if (!target || visibleCount >= filteredModels.length) return;
@@ -444,21 +792,6 @@ export function ModelsClient({
     observer.observe(target);
     return () => observer.disconnect();
   }, [filteredModels.length, visibleCount]);
-
-  // Tải trước ảnh kế tiếp và ảnh trước đó trong Lightbox để bấm chuyển ảnh 0ms
-  useEffect(() => {
-    if (!lightbox) return;
-    const gallery = getModelPhotos(lightbox.model);
-    if (gallery.length <= 1) return;
-
-    const nextIdx = (lightbox.index + 1) % gallery.length;
-    const prevIdx = (lightbox.index - 1 + gallery.length) % gallery.length;
-
-    const preloadNext = new Image();
-    preloadNext.src = gallery[nextIdx];
-    const preloadPrev = new Image();
-    preloadPrev.src = gallery[prevIdx];
-  }, [lightbox]);
 
   const resetForm = () => {
     setName("");
@@ -536,7 +869,6 @@ export function ModelsClient({
     setUrlInput("");
   };
 
-  // Nén sang WebP trước khi upload lên Supabase Storage để tối ưu tốc độ tải trang
   const uploadFilesToStorage = async (files: File[]): Promise<string[]> => {
     const imageFiles = files.filter((f) => f.type.startsWith("image/"));
     if (imageFiles.length === 0) return [];
@@ -861,7 +1193,7 @@ export function ModelsClient({
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {vi.models.title}
             </h1>
-            <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-bold text-[#0297DE]">
+            <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-bold tabular-nums text-[#0297DE]">
               {vi.models.totalBadge(initialModels.length)}
             </Badge>
           </div>
@@ -875,13 +1207,13 @@ export function ModelsClient({
             type="button"
             variant="outline"
             onClick={() => setShowStyleManager(true)}
-            className="h-10 rounded-xl border-border bg-white px-3.5 text-xs font-semibold text-foreground shadow-2xs hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] sm:text-sm"
+            className="h-10 rounded-xl border-border bg-white px-3.5 text-xs font-semibold text-foreground hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] sm:text-sm"
           >
             <SlidersHorizontal className="mr-1.5 h-4 w-4 text-[#0297DE]" />
             {vi.models.styleManager.manageBtn}
           </Button>
 
-          <div className="inline-flex items-center rounded-xl border border-border bg-white p-1 shadow-2xs">
+          <div className="inline-flex items-center rounded-xl border border-border bg-white p-1">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
@@ -913,7 +1245,7 @@ export function ModelsClient({
           <Button
             type="button"
             onClick={openCreateForm}
-            className="h-10 rounded-xl bg-[#0297DE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90 sm:text-sm"
+            className="h-10 rounded-xl bg-[#0297DE] px-4 text-xs font-semibold text-white hover:bg-[#0297DE]/90 sm:text-sm"
           >
             <Plus className="mr-1.5 h-4 w-4" />
             {vi.models.addBtn}
@@ -923,7 +1255,7 @@ export function ModelsClient({
 
       {/* Form Thêm / Sửa / Nhân bản thông tin bạn mẫu */}
       {showForm && (
-        <Card className="rounded-2xl border-[#0297DE]/40 bg-white shadow-sm">
+        <Card className="rounded-2xl border-[#0297DE]/40 bg-white">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg font-bold text-foreground">
@@ -939,6 +1271,7 @@ export function ModelsClient({
                   setShowForm(false);
                   resetForm();
                 }}
+                aria-label={vi.common.cancel}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -980,7 +1313,7 @@ export function ModelsClient({
                 </div>
               </div>
 
-              {/* Khu vực tải ảnh (tự động nén WebP) & quản lý thứ tự ảnh */}
+              {/* Khu vực tải ảnh & quản lý thứ tự ảnh */}
               <div className="space-y-2.5">
                 <Label>{vi.models.fields.photos}</Label>
                 <div
@@ -1062,7 +1395,7 @@ export function ModelsClient({
                         />
 
                         {idx === 0 ? (
-                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white shadow-2xs">
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
                             <Star className="h-2.5 w-2.5 fill-white" />
                             {vi.models.fields.coverBadge}
                           </span>
@@ -1070,7 +1403,7 @@ export function ModelsClient({
                           <button
                             type="button"
                             onClick={() => makeCoverPhoto(idx)}
-                            className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer"
+                            className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white transition-opacity sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
                           >
                             {vi.models.fields.setCoverBtn}
                           </button>
@@ -1086,7 +1419,7 @@ export function ModelsClient({
                         </button>
 
                         {photos.length > 1 && (
-                          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between opacity-0 transition-opacity group-hover:opacity-100">
+                          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
                             <button
                               type="button"
                               disabled={idx === 0}
@@ -1096,7 +1429,7 @@ export function ModelsClient({
                             >
                               <ArrowLeft className="h-3 w-3" />
                             </button>
-                            <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
                               #{idx + 1}
                             </span>
                             <button
@@ -1116,7 +1449,7 @@ export function ModelsClient({
                 )}
               </div>
 
-              {/* Chọn tag phong cách */}
+              {/* Chọn thẻ phong cách */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>{vi.models.fields.styles}</Label>
@@ -1167,6 +1500,7 @@ export function ModelsClient({
                     size="sm"
                     variant="outline"
                     onClick={handleAddCustomStyle}
+                    aria-label={vi.common.add}
                     className="h-8 px-2.5"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -1183,7 +1517,7 @@ export function ModelsClient({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={vi.models.fields.notesPlaceholder}
-                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
                 />
               </div>
 
@@ -1254,7 +1588,7 @@ export function ModelsClient({
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
               activeSelectedStyle === "all"
-                ? "border-[#0297DE] bg-[#0297DE] text-white shadow-2xs"
+                ? "border-[#0297DE] bg-[#0297DE] text-white"
                 : "border-border bg-white text-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
             )}
           >
@@ -1285,7 +1619,7 @@ export function ModelsClient({
                 className={cn(
                   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
                   active
-                    ? "border-[#0297DE] bg-[#0297DE] text-white shadow-2xs"
+                    ? "border-[#0297DE] bg-[#0297DE] text-white"
                     : "border-border bg-white text-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
                 )}
               >
@@ -1310,6 +1644,7 @@ export function ModelsClient({
             type="button"
             onClick={() => setShowStyleManager(true)}
             title={vi.models.styleManager.manageBtn}
+            aria-label={vi.models.styleManager.manageBtn}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-[#0297DE]/60 bg-white text-[#0297DE] hover:bg-accent cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -1320,7 +1655,8 @@ export function ModelsClient({
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="h-10 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground shadow-2xs focus-visible:border-[#0297DE] focus-visible:outline-none sm:text-sm"
+            aria-label="Sắp xếp danh sách mẫu"
+            className="h-10 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground focus-visible:border-[#0297DE] focus-visible:outline-none sm:text-sm"
           >
             <option value="newest">{vi.models.sort.newest}</option>
             <option value="updated">{vi.models.sort.updated}</option>
@@ -1334,12 +1670,13 @@ export function ModelsClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={vi.models.searchPlaceholder}
-              className="h-10 rounded-xl border-border bg-white pl-9 pr-9 text-sm shadow-2xs"
+              className="h-10 rounded-xl border-border bg-white pl-9 pr-9 text-sm"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
+                aria-label={vi.dateTimePicker.clearBtn}
                 className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1352,13 +1689,35 @@ export function ModelsClient({
       {/* Nội dung chính: Empty / Grid View / Table View */}
       {filteredModels.length === 0 ? (
         <Card className="rounded-2xl border-border bg-white">
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-[#0297DE]">
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-[#0297DE]">
               <Sparkles className="h-6 w-6" />
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="max-w-md text-sm text-muted-foreground">
               {initialModels.length === 0 ? vi.models.empty : vi.models.emptyFiltered}
             </p>
+            {initialModels.length === 0 ? (
+              <Button
+                type="button"
+                onClick={openCreateForm}
+                className="mt-1 rounded-xl bg-[#0297DE] text-xs font-semibold text-white hover:bg-[#0297DE]/90"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                {vi.models.addBtn}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setSearch("");
+                  setSelectedStyle("all");
+                }}
+                className="mt-1 rounded-xl bg-white text-xs font-semibold"
+              >
+                Đặt lại bộ lọc
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : viewMode === "grid" ? (
@@ -1400,11 +1759,11 @@ export function ModelsClient({
           )}
         </>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
+        <div className="overflow-hidden rounded-2xl border border-border bg-white">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-border bg-muted/40 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
                   <th className="w-10 px-4 py-3.5">
                     <input
                       type="checkbox"
@@ -1571,7 +1930,7 @@ export function ModelsClient({
         </div>
       )}
 
-      {/* MODAL QUẢN LÝ CRUD DANH MỤC PHONG CÁCH / CONCEPT */}
+      {/* MODAL QUẢN LÝ DANH MỤC PHONG CÁCH */}
       {showStyleManager && (
         <div
           onClick={() => {
@@ -1582,7 +1941,7 @@ export function ModelsClient({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+            className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
           >
             <div className="flex items-start justify-between border-b border-border px-5 py-4">
               <div>
@@ -1599,6 +1958,7 @@ export function ModelsClient({
                   setShowStyleManager(false);
                   setEditingStyleId(null);
                 }}
+                aria-label={vi.common.cancel}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -1717,7 +2077,7 @@ export function ModelsClient({
 
                             <Badge
                               variant="outline"
-                              className="shrink-0 border-[#0297DE]/30 bg-accent/50 text-[11px] font-semibold text-[#0297DE]"
+                              className="shrink-0 border-[#0297DE]/30 bg-accent/50 text-[11px] font-semibold tabular-nums text-[#0297DE]"
                             >
                               {vi.models.styleManager.modelUsageCount(usageCount)}
                             </Badge>
@@ -1771,11 +2131,11 @@ export function ModelsClient({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+              className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-border px-5 py-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#0297DE]">
+                  <p className="text-xs font-medium text-[#0297DE]">
                     {vi.models.detail.title}
                   </p>
                   <h2 className="text-xl font-bold text-foreground">{detailModel.name}</h2>
@@ -1783,6 +2143,7 @@ export function ModelsClient({
                 <button
                   type="button"
                   onClick={() => setDetailModelId(null)}
+                  aria-label={vi.common.cancel}
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
@@ -1792,11 +2153,11 @@ export function ModelsClient({
               <div className="flex-1 space-y-5 overflow-y-auto p-5">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       {vi.models.detail.contactHeading}
                     </p>
                     <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                      <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums text-foreground">
                         <Phone className="h-4 w-4 text-[#0297DE]" />
                         {detailModel.phone || vi.models.detail.noPhone}
                       </span>
@@ -1836,7 +2197,7 @@ export function ModelsClient({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] text-muted-foreground">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] tabular-nums text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
                         {vi.models.detail.createdAtLabel} {formatDateVN(detailModel.created_at)}
@@ -1848,7 +2209,7 @@ export function ModelsClient({
                   </div>
 
                   <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       {vi.models.detail.stylesHeading}
                     </p>
                     {detailModel.styles.length > 0 ? (
@@ -1867,7 +2228,7 @@ export function ModelsClient({
                     )}
 
                     <div className="pt-2">
-                      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <p className="mb-1 text-xs font-semibold text-muted-foreground">
                         {vi.models.detail.notesHeading}
                       </p>
                       <p className="whitespace-pre-line text-xs leading-relaxed text-foreground">
@@ -1879,7 +2240,7 @@ export function ModelsClient({
 
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       {vi.models.detail.galleryHeading(gallery.length)}
                     </p>
                     <div>
@@ -1922,7 +2283,7 @@ export function ModelsClient({
                             alt={`${detailModel.name} ${idx + 1}`}
                             loading="lazy"
                             decoding="async"
-                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
                           />
                           {idx === 0 && (
                             <span className="absolute left-1.5 top-1.5 rounded bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -1979,79 +2340,15 @@ export function ModelsClient({
         );
       })()}
 
-      {/* LIGHTBOX XEM PHÓNG TO ẢNH (CÓ PRELOAD ẢNH TRƯỚC/SAU) */}
-      {lightbox && (() => {
-        const gallery = getModelPhotos(lightbox.model);
-        const currentUrl = gallery[lightbox.index] ?? gallery[0];
-        if (!currentUrl) return null;
-
-        return (
-          <div
-            onClick={() => setLightbox(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative flex max-h-[90vh] max-w-3xl flex-col items-center overflow-hidden rounded-2xl bg-white p-3 shadow-2xl"
-            >
-              <div className="mb-2 flex w-full items-center justify-between px-1">
-                <div>
-                  <p className="text-sm font-bold text-foreground">{lightbox.model.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Ảnh {lightbox.index + 1} / {gallery.length}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setLightbox(null)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="relative flex max-h-[75vh] items-center justify-center overflow-hidden rounded-xl bg-black/5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={currentUrl}
-                  alt={lightbox.model.name}
-                  decoding="async"
-                  className="max-h-[75vh] w-auto object-contain"
-                />
-
-                {gallery.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLightbox({
-                          model: lightbox.model,
-                          index: (lightbox.index - 1 + gallery.length) % gallery.length,
-                        })
-                      }
-                      className="absolute left-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md hover:bg-white cursor-pointer"
-                    >
-                      <ChevronLeft className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLightbox({
-                          model: lightbox.model,
-                          index: (lightbox.index + 1) % gallery.length,
-                        })
-                      }
-                      className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md hover:bg-white cursor-pointer"
-                    >
-                      <ChevronRight className="h-5 w-5" />
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* LIGHTBOX XEM PHÓNG TO ẢNH (HỖ TRỢ VUỐT NGÓN TAY TRỰC TIẾP TRÊN MOBILE) */}
+      {lightbox && (
+        <ModelPhotoLightbox
+          key={`${lightbox.model.id}-${lightbox.index}`}
+          model={lightbox.model}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </div>
   );
 }

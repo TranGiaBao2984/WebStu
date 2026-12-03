@@ -1,0 +1,4687 @@
+===== FILE: src/app/globals.css =====
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --background: #f4faff;
+  --foreground: #0b2538;
+  --card: #ffffff;
+  --card-foreground: #0b2538;
+  --popover: #ffffff;
+  --popover-foreground: #0b2538;
+  --primary: #0297de;
+  --primary-foreground: #ffffff;
+  --secondary: #e6f5fd;
+  --secondary-foreground: #026aa1;
+  --muted: #eef8fe;
+  --muted-foreground: #48657a;
+  --accent: #e0f3fc;
+  --accent-foreground: #0277b3;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #d4ecfa;
+  --input: #bfe3f7;
+  --ring: #0297de;
+  --chart-1: #0297de;
+  --chart-2: #38b2ec;
+  --chart-3: #026aa1;
+  --chart-4: #7ccdf5;
+  --chart-5: #014f7a;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-[#0297DE]/15 selection:text-[#0297DE];
+    font-family: var(--font-app), ui-sans-serif, system-ui, sans-serif;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href] {
+    @apply transition-colors duration-150;
+  }
+}
+
+[data-slot="card"] {
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px 0 rgb(2 151 222 / 0.06), 0 1px 2px -1px rgb(2 151 222 / 0.04);
+}
+
+/* UI/UX Refinements: Anti-overflow & Clean Hierarchy */
+[data-slot="card-header"] {
+  border-bottom: none !important;
+}
+
+/* Responsive Mobile & iPad Enhancements */
+html,
+body {
+  max-width: 100vw;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media screen and (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Global Table & Media Responsive Rules */
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+@media screen and (max-width: 1024px) {
+  main table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+}
+
+/* Print Isolation: Chỉ in duy nhất nội dung Phiếu xác nhận dịch vụ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111111 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body[data-printing-modal="true"] > *:not(.print-modal-root) {
+    display: none !important;
+  }
+
+  body[data-printing-modal="true"] > .print-modal-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+}
+
+===== FILE: src/i18n/vi.ts =====
+export const vi = {
+models: {
+    styleManager: {
+      manageBtn: "Quản lý phong cách",
+      modalTitle: "Quản lý danh mục phong cách",
+      modalSubtitle: "Thêm, đổi tên, sắp xếp hoặc xóa các tag phong cách hiển thị trên thanh lọc và hồ sơ mẫu",
+      newPlaceholder: "Nhập tên phong cách mới (VD: Vintage, Pre-wedding...)",
+      addBtn: "Thêm",
+      empty: "Chưa có phong cách nào. Hãy thêm phong cách đầu tiên ở ô phía trên.",
+      modelUsageCount: (count: number) => `${count} mẫu`,
+      moveUpAria: "Đưa lên trước",
+      moveDownAria: "Đưa xuống sau",
+      createdToast: "Đã thêm phong cách mới",
+      updatedToast: "Đã cập nhật tên phong cách",
+      deletedToast: "Đã xóa phong cách",
+      duplicateError: "Phong cách này đã tồn tại",
+      deleteTitle: "Xóa phong cách này?",
+      deleteDesc: (name: string, count: number) =>
+        count > 0
+          ? `Phong cách "${name}" đang được gắn cho ${count} bạn mẫu. Khi xóa, tag này cũng sẽ được gỡ khỏi các bạn mẫu đó.`
+          : `Bạn có chắc muốn xóa phong cách "${name}" khỏi danh sách không?`,
+      deleteConfirmBtn: "Xóa phong cách",
+      tableMissingNotice: "Bảng studio_model_styles chưa được tạo trên Supabase. Hãy chạy đoạn SQL Bước 1 trong Supabase SQL Editor để bật lưu trữ CRUD phong cách.",
+    },
+    navLabel: "Tổng hợp mẫu",
+    title: "Tổng hợp mẫu",
+    subtitle: "Quản lý danh sách, hình ảnh, thông tin liên hệ và phong cách của các bạn mẫu chụp",
+    addBtn: "Thêm mẫu mới",
+    editTitle: "Chỉnh sửa thông tin mẫu",
+    addTitle: "Thêm bạn mẫu mới",
+    duplicateTitle: "Nhân bản thông tin mẫu",
+    totalBadge: (count: number) => `${count} mẫu`,
+    searchPlaceholder: "Tìm theo tên mẫu, phong cách, SĐT hoặc ghi chú...",
+    allStyles: "Tất cả",
+    presetStyles: ["Nàng thơ", "Áo dài", "Cá tính", "Tối giản", "Studio", "Ngoại cảnh", "Couple", "Cổ trang"],
+    viewMode: {
+      grid: "Lưới thẻ",
+      table: "Danh sách",
+    },
+    sort: {
+      newest: "Mới thêm gần đây",
+      updated: "Cập nhật gần nhất",
+      nameAsc: "Tên A → Z",
+      mostPhotos: "Nhiều ảnh nhất",
+    },
+    bulk: {
+      selectedCount: (count: number) => `Đã chọn ${count} mẫu`,
+      deleteSelectedBtn: "Xóa đã chọn",
+      clearSelectionBtn: "Bỏ chọn",
+      deleteTitle: (count: number) => `Xóa ${count} bạn mẫu đã chọn?`,
+      deleteDesc: (count: number) => `Toàn bộ thông tin và hình ảnh của ${count} bạn mẫu này sẽ bị xóa vĩnh viễn.`,
+      deletedToast: (count: number) => `Đã xóa ${count} bạn mẫu`,
+    },
+    fields: {
+      name: "Tên mẫu",
+      namePlaceholder: "Ví dụ: Minh Anh, Thảo Vy...",
+      phone: "Số điện thoại / Zalo",
+      phonePlaceholder: "0901 234 567",
+      socialLink: "Link Facebook / Instagram",
+      socialLinkPlaceholder: "https://instagram.com/...",
+      styles: "Phong cách phù hợp",
+      customStylePlaceholder: "Thêm phong cách khác rồi bấm +",
+      photos: "Bộ ảnh mẫu",
+      uploadBtn: "Tải ảnh từ máy",
+      uploadingText: "Đang tải ảnh...",
+      imageUrlPlaceholder: "Hoặc dán link ảnh trực tiếp rồi bấm Thêm link",
+      addUrlBtn: "Thêm link",
+      setCoverBtn: "Đặt ảnh chính",
+      coverBadge: "Ảnh chính",
+      moveLeftAria: "Đưa ảnh sang trái",
+      moveRightAria: "Đưa ảnh sang phải",
+      notes: "Ghi chú (chiều cao, số đo, catse...)",
+      notesPlaceholder: "Ví dụ: Cao 1m65, hợp concept nàng thơ ánh nắng, catse 300k/h...",
+    },
+    detail: {
+      title: "Hồ sơ chi tiết mẫu",
+      contactHeading: "Thông tin liên hệ",
+      copyPhoneBtn: "Sao chép SĐT",
+      copiedPhoneToast: "Đã sao chép số điện thoại",
+      openProfile: "Mở Facebook / IG",
+      noPhone: "Chưa có SĐT",
+      noLink: "Chưa gắn link MXH",
+      stylesHeading: "Phong cách chụp",
+      noStyles: "Chưa gắn phong cách",
+      notesHeading: "Ghi chú & Thông số",
+      noNotes: "Chưa có ghi chú thêm.",
+      galleryHeading: (count: number) => `Bộ sưu tập ảnh (${count})`,
+      quickAddPhotoBtn: "Thêm ảnh nhanh",
+      editBtn: "Chỉnh sửa",
+      duplicateBtn: "Nhân bản",
+      deleteBtn: "Xóa mẫu",
+      createdAtLabel: "Ngày thêm:",
+      updatedAtLabel: "Cập nhật:",
+    },
+    table: {
+      colSelect: "Chọn",
+      colModel: "BẠN MẪU",
+      colContact: "LIÊN HỆ",
+      colStyles: "PHONG CÁCH",
+      colPhotos: "SỐ ẢNH",
+      colNotes: "GHI CHÚ",
+      colActions: "THAO TÁC",
+    },
+    card: {
+      openProfile: "Trang cá nhân",
+      viewDetail: "Chi tiết",
+      photoCount: (count: number) => `${count} ảnh`,
+    },
+    empty: "Chưa có bạn mẫu nào. Bấm \"Thêm mẫu mới\" để bắt đầu tổng hợp.",
+    emptyFiltered: "Không tìm thấy bạn mẫu nào khớp với từ khóa hoặc phong cách đang chọn.",
+    createdToast: "Đã thêm bạn mẫu mới",
+    updatedToast: "Đã cập nhật thông tin mẫu",
+    deletedToast: "Đã xóa mẫu khỏi danh sách",
+    uploadSuccessToast: (count: number) => `Đã tải lên ${count} ảnh`,
+    uploadErrorToast: "Không thể tải ảnh lên. Hãy kiểm tra bucket 'models' trên Supabase Storage.",
+    deleteTitle: "Xóa thông tin mẫu?",
+    deleteDesc: (name: string) => `Bạn có chắc muốn xóa bạn mẫu "${name}" và toàn bộ ảnh của bạn ấy không?`,
+    deleteConfirmBtn: "Xóa mẫu",
+    tableMissingNotice: "Bảng dữ liệu studio_models chưa được khởi tạo trên Supabase. Hãy chạy đoạn SQL tạo bảng studio_models trong Supabase SQL Editor rồi tải lại trang.",
+  },
+  dateTimePicker: {
+    datePlaceholder: "dd/mm/yyyy",
+    timePlaceholder: "HH:mm",
+    openCalendarAria: "Mở lịch chọn ngày",
+    openTimeAria: "Mở bảng chọn giờ 24h",
+    prevMonthAria: "Tháng trước",
+    nextMonthAria: "Tháng sau",
+    monthYearLabel: (month: number, year: number) => `Tháng ${month}, ${year}`,
+    weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
+    todayBtn: "Hôm nay",
+    clearBtn: "Xóa",
+    hourColumnTitle: "Giờ (24h)",
+    minuteColumnTitle: "Phút",
+    quickSlotsLabel: "Khung giờ nhanh",
+    doneBtn: "Xong",
+  },
+  common: {
+    appName: "Studio của tôi",
+    save: "Lưu thay đổi",
+    saving: "Đang lưu...",
+    cancel: "Hủy",
+    delete: "Xóa",
+    edit: "Chỉnh sửa",
+    add: "Thêm mới",
+    back: "Quay lại",
+    search: "Tìm kiếm...",
+    loading: "Đang tải dữ liệu...",
+    empty: "Chưa có dữ liệu.",
+    errorGeneric: "Đã xảy ra lỗi. Vui lòng thử lại.",
+    retry: "Thử lại",
+    logout: "Đăng xuất",
+    uncalculated: "Chưa tính được",
+    currencySuffix: "₫",
+    all: "Tất cả",
+    note: "Ghi chú",
+    actions: "Thao tác",
+  },
+  nav: {
+    dashboard: "Tổng quan",
+    bookings: "Lịch hẹn",
+    schedule: "Lịch làm việc",
+    documents: "Phiếu xác nhận",
+    clients: "Khách hàng",
+    albums: "Album chọn ảnh",
+    finance: "Tài chính",
+    settings: "Cài đặt",
+  },
+  auth: {
+    title: "Đăng nhập Studio",
+    subtitle: "Hệ thống quản lý lịch chụp và tài chính nội bộ",
+    emailLabel: "Email",
+    emailPlaceholder: "nhap-email-cua-ban@gmail.com",
+    passwordLabel: "Mật khẩu",
+    passwordPlaceholder: "••••••••",
+    submit: "Đăng nhập",
+    submitting: "Đang xác thực...",
+    invalidCredentials: "Email hoặc mật khẩu không đúng.",
+    signupClosedNotice: "Hệ thống chỉ dành cho 1 tài khoản chủ studio. Chức năng đăng ký mới đã được khóa.",
+    validation: {
+      invalidEmail: "Email không hợp lệ",
+      passwordMin: "Mật khẩu tối thiểu 6 ký tự",
+    },
+  },
+  settings: {
+    title: "Cài đặt Studio",
+    subtitle: "Quản lý thông tin thương hiệu trên phiếu, gói dịch vụ và bảo mật tài khoản",
+    studioSectionTitle: "Thông tin Studio & Thương hiệu phiếu",
+    studioSectionDesc: "Thông tin này sẽ được in cố định vào bản chụp (snapshot) khi tạo Phiếu xác nhận.",
+    studioName: "Tên studio",
+    phone: "Số điện thoại liên hệ",
+    timezone: "Múi giờ tính báo cáo",
+    docFooter: "Lời nhắn chân trang phiếu xác nhận",
+    docFooterPlaceholder: "Ví dụ: Quý khách vui lòng có mặt trước giờ hẹn 10 phút...",
+    savedStudioSuccess: "Đã cập nhật thông tin studio.",
+    packagesSectionTitle: "Danh sách gói dịch vụ",
+    packagesSectionDesc: "Các gói đang hoạt động sẽ hiển thị khi tạo lịch hẹn mới.",
+    packageName: "Tên gói dịch vụ",
+    packageNamePlaceholder: "Ví dụ: Gói Chân Dung Studio",
+    packagePrice: "Đơn giá (VND)",
+    packageActive: "Đang hoạt động",
+    packageInactive: "Tạm ngưng",
+    packageEmpty: "Chưa có gói dịch vụ nào. Hãy thêm gói đầu tiên của bạn.",
+    packageCreated: "Đã thêm gói dịch vụ.",
+    packageDeleted: "Đã xóa gói dịch vụ.",
+    securitySectionTitle: "Bảo mật & Chế độ 1 người dùng",
+    securityDesc:
+      "Hệ thống đang hoạt động ở chế độ 1 tài khoản chủ studio duy nhất. Chức năng đăng ký tài khoản mới đã được khóa.",
+    validation: {
+      studioNameRequired: "Vui lòng nhập tên studio",
+      invalidTimezone: "Múi giờ không hợp lệ.",
+      packageNameRequired: "Vui lòng nhập tên gói dịch vụ",
+      packagePriceInvalid: "Vui lòng nhập đơn giá hợp lệ",
+      packagePriceInt: "Đơn giá phải là số nguyên VND",
+      packagePriceMin: "Đơn giá không được âm",
+      invalidPackageId: "Mã gói dịch vụ không hợp lệ.",
+      invalidPackageData: "Dữ liệu gói dịch vụ không hợp lệ.",
+      packageInUse: "Gói dịch vụ này đang được sử dụng trong lịch hẹn nên không thể xóa.",
+    },
+    backupSuccess: (filename: string) => `Đã tải bản sao lưu ${filename}.`,
+    backupTitle: "Sao lưu dữ liệu Studio",
+    backupDesc:
+      "Tải toàn bộ dữ liệu khách hàng, lịch hẹn, thu chi, album và portfolio về máy tính dưới dạng tệp JSON dự phòng.",
+    backingUp: "Đang tạo bản sao lưu...",
+    backupBtn: "Tải bản sao lưu (.JSON)",
+  },
+  clients: {
+    kpi: {
+      totalTitle: "Tổng khách hàng",
+      totalSub: "đang theo dõi",
+      newMonthTitle: "Khách mới tháng này",
+      newMonthSub: (month: number) => `trong tháng ${month}`,
+      returningTitle: "Khách quay lại",
+      returningSub: "từ 2 buổi trở lên",
+      revenueTitle: "Doanh thu từ khách",
+      revenueSub: "tổng đã thu",
+    },
+    tabs: {
+      all: "Tất cả",
+      vip: "VIP",
+      returning: "Thân thiết",
+      newClient: "Khách mới",
+    },
+    table: {
+      colClient: "KHÁCH HÀNG",
+      colContact: "LIÊN HỆ",
+      colLink: "LINK",
+      colSource: "NGUỒN",
+      colSessions: "SỐ BUỔI",
+      colSpent: "TỔNG CHI TIÊU",
+      colLastVisit: "LẦN GẦN NHẤT",
+      colTier: "PHÂN LOẠI",
+      colActions: "THAO TÁC",
+      openLinkLabel: "Mở link",
+      noSessionYet: "Chưa chụp",
+      emptyFiltered: "Không có khách ở phân loại này",
+    },
+    title: "Khách hàng",
+    subtitle: "Danh bạ khách chụp, lịch sử số buổi và tổng chi tiêu đã hoàn thành",
+    addTitle: "Thêm khách hàng mới",
+    editTitle: "Cập nhật thông tin khách",
+    name: "Họ và tên khách",
+    namePlaceholder: "Ví dụ: Nguyễn Minh Anh",
+    phone: "Số điện thoại",
+    phonePlaceholder: "0901234567",
+    link: "Link Facebook / Zalo / Instagram",
+    linkPlaceholder: "https://facebook.com/...",
+    source: "Nguồn khách",
+    sourcePlaceholder: "Chọn nguồn khách",
+    sources: ["Facebook", "Instagram", "TikTok", "Người quen giới thiệu", "Google / Maps", "Khác"],
+    searchPlaceholder: "Tìm theo tên hoặc số điện thoại đầy đủ...",
+    returningBadge: "Khách quay lại",
+    sessionsCount: "Số buổi chụp",
+    totalSpent: "Tổng chi tiêu",
+    empty: "Chưa có khách hàng nào. Hãy thêm khách đầu tiên hoặc tạo trực tiếp khi đặt lịch.",
+    created: "Đã thêm khách hàng mới.",
+    updated: "Đã cập nhật thông tin khách hàng.",
+    deleted: "Đã xóa khách hàng.",
+    duplicatePhone: "Số điện thoại này đã tồn tại trong danh sách khách hàng.",
+    deleteHasBookings: "Không thể xóa khách hàng đang có lịch hẹn. Hãy xóa các lịch hẹn của khách này trước.",
+    walkInClient: "Khách lẻ",
+    anonymizedPrefix: "Khách ẩn danh #",
+    anonymizedName: "Khách hàng đã ẩn danh",
+    validation: {
+      nameRequired: "Vui lòng nhập tên khách hàng",
+      nameMax: "Tên khách hàng tối đa 120 ký tự",
+      phoneMax: "Số điện thoại tối đa 25 ký tự",
+      sourceMax: "Nguồn khách tối đa 80 ký tự",
+      invalidId: "Mã khách hàng không hợp lệ.",
+      notFound: "Không tìm thấy hồ sơ khách hàng.",
+    },
+    privacyExport: {
+      complianceStandard: "Nghị định 13/2023/NĐ-CP - Điều 14 (Cung cấp dữ liệu cá nhân)",
+      dataController: "Ni Studio",
+      anonymizedStamp: (dateStr: string) =>
+        `[Đã xóa & ẩn danh dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP vào ${dateStr}]`,
+    },
+    noPhone: "Chưa có SĐT",
+    privacy: {
+      exportedToast: "Đã xuất bản sao dữ liệu cá nhân (JSON) theo Điều 14 Nghị định 13.",
+      anonymizeTitle: "Ẩn danh hóa dữ liệu cá nhân",
+      anonymizeDesc: (name: string) =>
+        `Xác nhận ẩn danh hóa vĩnh viễn thông tin cá nhân (Họ tên, SĐT, Link MXH) của "${name}" theo yêu cầu xóa dữ liệu Nghị định 13/2023/NĐ-CP? Lịch sử doanh thu và mã lịch hẹn cũ vẫn được giữ nguyên để không sai lệch sổ sách.`,
+      anonymizeConfirmBtn: "Xác nhận ẩn danh",
+      anonymizedToast: "Đã ẩn danh hóa dữ liệu định danh khách hàng thành công.",
+      panelTitle: "Tuân thủ Nghị định 13/2023/NĐ-CP (Quyền chủ thể dữ liệu)",
+      panelDesc:
+        "Xuất bản sao hồ sơ dữ liệu cá nhân hoặc ẩn danh hóa thông tin định danh khi khách hàng yêu cầu xóa dữ liệu.",
+      viewPolicyLink: "Xem Chính sách bảo mật ↗",
+      selectClientPlaceholder: "-- Chọn khách hàng cần trích xuất hoặc ẩn danh --",
+      exportJsonBtn: "Xuất dữ liệu (JSON)",
+      anonymizeBtn: "Ẩn danh / Xóa PII",
+    },
+    list: {
+      anonymizeTitle: "Ẩn danh hóa dữ liệu khách hàng",
+      anonymizeDesc: (name: string) =>
+        `Xóa toàn bộ thông tin định danh (họ tên thật, SĐT, link mạng xã hội) của "${name}" theo Nghị định 13/2023/NĐ-CP? Lịch sử doanh thu vẫn được giữ lại cho sổ kế toán.`,
+      anonymizedToast: "Đã ẩn danh hóa dữ liệu cá nhân của khách hàng.",
+      deleteTitle: "Xóa khách hàng",
+      deleteDesc: (name: string) => `Bạn có chắc muốn xóa khách hàng "${name}" không?`,
+      deleteConfirmBtn: "Xóa khách hàng",
+      exportEmptyToast: "Chưa có dữ liệu khách hàng để xuất.",
+      csvHeaders: [
+        "Họ và tên",
+        "Số điện thoại",
+        "Nguồn khách",
+        "Link mạng xã hội",
+        "Số buổi chụp",
+        "Tổng chi tiêu (VND)",
+        "Phân loại",
+      ],
+      newClientBadge: "Khách mới",
+      exportSuccessToast: (count: number) =>
+        `Đã xuất danh sách ${count} khách hàng (CSV chuẩn Excel).`,
+      searchBtn: "Tìm",
+      exportCsvBtn: "Xuất CSV",
+      quickBookTitle: "Tạo lịch hẹn nhanh cho khách này",
+      quickBookBtn: "Đặt lịch",
+      openSocialTitle: "Mở trang cá nhân",
+      anonymizeIconTitle: "Ẩn danh hóa dữ liệu (Nghị định 13)",
+      sessionsUnit: (count: number) => `${count} buổi`,
+    },
+  },
+  bookings: {
+    title: "Lịch hẹn",
+    managementTitle: "Quản lý đặt lịch",
+    subtitle: "Quản lý toàn bộ lịch chụp theo quy trình 9 trạng thái",
+    newBooking: "Tạo lịch hẹn mới",
+    detailTitle: "Chi tiết lịch hẹn",
+    searchPlaceholder: "Tìm theo tên buổi chụp, mã lịch hoặc tên khách...",
+    empty: "Chưa có lịch hẹn nào phù hợp.",
+    deleted: "Đã xóa lịch hẹn.",
+    list: {
+      deleteConfirmTitle: "Xóa lịch hẹn",
+      deleteConfirmDesc: (shortCode: string, title: string) =>
+        `Bạn có chắc muốn xóa lịch hẹn "${shortCode} - ${title}" không? Dữ liệu ca chụp và thanh toán của lịch này cũng sẽ bị xóa.`,
+      deleteConfirmBtn: "Xóa lịch hẹn",
+      searchBtn: "Tìm",
+      paidAmount: (amountStr: string, percent: number) => `Đã trả ${amountStr} (${percent}%)`,
+      remainingAmount: (amountStr: string) => `Còn: ${amountStr}`,
+      viewDocAria: "Xem phiếu xác nhận",
+      viewDocTitle: (code: string) => `Xem phiếu xác nhận (${code})`,
+      deleteAria: "Xóa lịch hẹn",
+    },
+    statuses: {
+      pending: "Chờ xác nhận",
+      confirmed: "Đã xác nhận",
+      shooting: "Đang chụp",
+      selecting: "Đang chọn ảnh",
+      selected: "Chọn ảnh xong",
+      retouching: "Đang retouch",
+      retouched: "Đã retouch",
+      completed: "Hoàn thành",
+      cancelled: "Hủy",
+    },
+    form: {
+      clientModeExisting: "Chọn khách đã có",
+      clientModeNew: "Tạo khách mới nhanh",
+      selectClient: "Khách hàng",
+      selectClientPlaceholder: "-- Chọn khách hàng --",
+      bookingTitle: "Tên buổi chụp / Gói đặt",
+      bookingTitlePlaceholder: "Ví dụ: Chụp chân dung studio sinh nhật",
+      selectPackage: "Chọn gói dịch vụ có sẵn (tùy chọn)",
+      noPackageOption: "-- Tự nhập hạng mục bên dưới --",
+      customItemName: "Tên hạng mục / Dịch vụ",
+      customItemAmount: "Thành tiền (VND)",
+      sessionSection: "Ca chụp đầu tiên (tùy chọn)",
+      sessionDate: "Ngày chụp",
+      startTime: "Giờ bắt đầu",
+      endTime: "Giờ kết thúc",
+      location: "Địa điểm chụp",
+      locationPlaceholder: "Ví dụ: Studio Quận 8 / Công viên Tao Đàn",
+      crewNote: "Ghi chú ê-kíp / hỗ trợ",
+      crewNotePlaceholder: "Ví dụ: Makeup: Linh",
+      depositSection: "Tiền cọc ban đầu (nếu khách đã chuyển)",
+      depositAmount: "Số tiền cọc (VND)",
+      paymentMethod: "Hình thức thanh toán",
+      methods: ["Chuyển khoản", "Tiền mặt", "MoMo", "Khác"],
+      submitCreate: "Tạo lịch hẹn",
+      submittingCreate: "Đang tạo lịch...",
+    },
+    detail: {
+      statusSection: "Trạng thái quy trình",
+      infoSection: "Thông tin chung",
+      itemsSection: "Hạng mục dịch vụ & Phụ thu",
+      addItemTitle: "Thêm hạng mục / phụ thu",
+      itemKinds: {
+        package: "Gói dịch vụ",
+        custom: "Dịch vụ lẻ",
+        surcharge: "Phụ thu",
+      },
+      sessionsSection: "Các ca chụp (Chống trùng giờ tự động)",
+      addSessionTitle: "Thêm ca chụp mới",
+      noSessions: "Chưa xếp ca chụp nào cho lịch hẹn này.",
+      paymentsSection: "Thanh toán & Công nợ",
+      totalLabel: "Tổng cộng",
+      paidLabel: "Đã trả",
+      remainingLabel: "Còn lại",
+      revenueNote: "Doanh thu chỉ ghi nhận khi trạng thái chuyển sang Hoàn thành.",
+      addPaymentTitle: "Ghi nhận thu / hoàn tiền",
+      paymentKinds: {
+        deposit: "Tiền cọc",
+        balance: "Thanh toán thêm",
+        refund: "Hoàn tiền cho khách",
+      },
+      paidAtLabel: "Ngày giờ giao dịch",
+      noPayments: "Chưa có giao dịch thanh toán nào.",
+      overlapError: "Khung giờ chụp này bị trùng với một ca chụp khác của bạn. Vui lòng chọn khung giờ khác.",
+      endBeforeStartError: "Giờ kết thúc phải sau giờ bắt đầu.",
+      savedInfo: "Đã lưu thông tin lịch hẹn.",
+      updatedStatus: "Đã cập nhật trạng thái lịch hẹn.",
+      addedItem: "Đã thêm hạng mục.",
+      addedSession: "Đã thêm ca chụp.",
+      addedPayment: "Đã ghi nhận thanh toán.",
+      copyGreetingNamed: (name: string) => `Chào ${name},`,
+      copyGreetingGeneric: "Chào bạn,",
+      copySessionLine: (dateStr: string, startStr: string, endStr: string, location?: string | null) =>
+        `• Thời gian: ${dateStr} (${startStr} – ${endStr})${location ? ` | Địa điểm: ${location}` : ""}`,
+      copySessionPending: "• Thời gian: Đang cập nhật",
+      copyHeaderLine: (greeting: string, shortCode: string, title: string) =>
+        `${greeting} Studio gửi bạn thông tin xác nhận lịch chụp (${shortCode}) — "${title}":`,
+      copyFinanceLine: (total: string, paid: string, remaining: string) =>
+        `• Tổng chi phí: ${total} | Đã thanh toán: ${paid} | Còn lại: ${remaining}`,
+      copyNoteLine: (note: string) => `• Ghi chú: ${note}`,
+      copyClosingLine: "Cảm ơn bạn đã tin tưởng Studio. Hẹn gặp bạn tại buổi chụp nhé!",
+      copiedMessageToast: "Đã chép mẫu tin nhắn xác nhận lịch hẹn gửi khách.",
+      exportedDocToast: "Đã xuất Phiếu xác nhận dịch vụ.",
+      clientPrefix: "Khách hàng:",
+      copyMessageTitle: "Chép tin nhắn tóm tắt lịch chụp & công nợ để gửi Zalo/Messenger",
+      copyMessageBtn: "Chép tin nhắn",
+      docBtn: "Phiếu xác nhận",
+      exportDocBtn: "Xuất phiếu xác nhận",
+      deleteBookingBtn: "Xóa lịch hẹn",
+      amountPlaceholder: "Số tiền VND",
+      recordPaymentBtn: "Ghi nhận",
+      addSessionBtn: "Thêm ca",
+      noLocation: "Chưa ghi địa điểm",
+      crewNotePrefix: " • Ê-kíp: ",
+      selectPackagePlaceholder: "-- Chọn gói dịch vụ --",
+      customItemPlaceholder: "Tên dịch vụ / phụ thu...",
+      addItemBtn: "Thêm",
+    },
+    newForm: {
+      packageNameRequiredToast: "Vui lòng nhập tên gói dịch vụ.",
+      packageUpdatedSelectedToast: "Đã cập nhật và chọn gói dịch vụ.",
+      packageCreatedSelectedToast: (name: string) => `Đã thêm và chọn gói "${name}".`,
+      packageActivatedToast: "Đã kích hoạt gói dịch vụ.",
+      packageDeactivatedToast: "Đã tạm ẩn gói dịch vụ.",
+      deletePackageTitle: "Xóa gói dịch vụ",
+      deletePackageDesc: (name: string) => `Bạn có chắc muốn xóa gói "${name}" khỏi danh sách không?`,
+      deletePackageBtn: "Xóa gói",
+      createdBookingToast: "Đã tạo lịch hẹn mới.",
+      sectionTitle: "Nội dung buổi chụp & Gói dịch vụ",
+      closePackageManager: "Đóng quản lý gói",
+      openPackageManager: "Thêm / Sửa gói dịch vụ",
+      editPackageHeading: "Chỉnh sửa gói dịch vụ",
+      addPackageHeading: "Thêm gói dịch vụ mới & chọn luôn",
+      cancelEditBtn: "Hủy sửa",
+      packageNamePlaceholder: "Tên gói (VD: Chụp Kỷ Yếu Concept Studio)",
+      packagePricePlaceholder: "Giá gói (VND)",
+      updateAndSelectBtn: "Cập nhật & Chọn",
+      addAndSelectBtn: "Thêm & Chọn luôn",
+      hiddenBadge: "Đang ẩn",
+      selectedBadge: "Đang chọn",
+      selectBtn: "Chọn",
+      hideBtn: "Ẩn",
+      showBtn: "Hiện",
+      editPackageTitle: "Sửa gói",
+      deletePackageTitleAttr: "Xóa gói",
+      quickAddPackageTitle: "Thêm nhanh gói dịch vụ mới",
+      customItemPlaceholder: "Ví dụ: Chụp ngoại cảnh 2 tiếng",
+      notePlaceholder: "Yêu cầu concept, trang phục...",
+    },
+    validation: {
+      invalidStatus: "Trạng thái lịch hẹn không hợp lệ.",
+      invalidStatusShort: "Trạng thái không hợp lệ.",
+      titleRequired: "Vui lòng nhập tên buổi chụp",
+      selectClient: "Vui lòng chọn khách hàng",
+      invalidClient: "Khách hàng được chọn không hợp lệ",
+      newClientNameRequired: "Vui lòng nhập tên khách hàng mới",
+      invalidPackage: "Gói dịch vụ không hợp lệ",
+      invalidSessionDate: "Ngày chụp không hợp lệ",
+      invalidStartTime: "Giờ bắt đầu không hợp lệ",
+      invalidEndTime: "Giờ kết thúc không hợp lệ",
+      itemNameRequired: "Vui lòng nhập tên hạng mục",
+      amountInt: "Số tiền phải là số nguyên VND",
+      amountPositive: "Số tiền phải lớn hơn 0",
+      invalidId: "Mã lịch hẹn không hợp lệ.",
+      invalidPaidAt: "Ngày giờ giao dịch không hợp lệ.",
+      defaultDepositMethod: "Chuyển khoản",
+    },
+  },
+  schedule: {
+    dayView: "Ngày",
+    dragHelperPrefix: "Ô trống là đang rảnh – ",
+    dragHelperHighlight: "kéo dọc",
+    dragHelperSuffix: " để chọn giờ; click vào ca chụp để xem chi tiết.",
+    daySessionCount: (count: number) => `${count} buổi chụp`,
+    emptyDaySessions: "Chưa có buổi chụp nào trong ngày",
+    weekRangeLabel: (start: string, end: string) => `Tuần ${start} – ${end}`,
+    fullWeekdays: ["Chủ Nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"],
+    shortWeekdaysSunFirst: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"],
+    fullDateHeading: (weekday: string, day: number, month: number, year: number) =>
+      `${weekday}, ${day} tháng ${month}, ${year}`,
+    topDayHeading: (weekday: string, dateStr: string) => `${weekday}, ${dateStr}`,
+    title: "Lịch làm việc",
+    subtitle: "Theo dõi toàn bộ ca chụp theo tuần và tháng (giờ Việt Nam)",
+    weekView: "Xem theo tuần",
+    monthView: "Xem theo tháng",
+    today: "Hôm nay",
+    prev: "Trước",
+    next: "Sau",
+    noSessionsInRange: "Không có ca chụp nào trong khoảng thời gian này.",
+    weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
+    monthLabel: (month: string, year: string) => `Tháng ${month}/${year}`,
+    conflictNotice: (count: number) =>
+      `Phát hiện ${count} cặp ca chụp trùng khung giờ trong lịch làm việc:`,
+    conflictWith: "trùng với",
+    conflictAria: "Trùng khung giờ",
+    conflictTitlePrefix: "[TRÙNG GIỜ] ",
+    conflictBadge: "Trùng giờ",
+  },
+  dashboard: {
+    todayBadge: (date: string) => `Hôm nay: ${date}`,
+    revenueCard: {
+      monthLabel: (month: string) => `Tổng doanh thu tháng ${month}`,
+      viewDetailCta: "Báo cáo chi tiết",
+      cashInLabel: "Thực thu tháng",
+      netProfitLabel: "Lợi nhuận ròng",
+      customerDebtLabel: "Khách còn nợ",
+    },
+    kpi: {
+      todaySessionsTitle: "Lịch chụp hôm nay",
+      todaySessionsActiveDesc: (count: number) => `${count} ca chụp diễn ra trong ngày`,
+      todaySessionsEmptyDesc: "Không có lịch chụp hôm nay",
+      viewScheduleCta: "Xem lịch",
+      dueAlbumsTodayTitle: "Hạn giao ảnh hôm nay",
+      retouchingWaitingDesc: (count: number) => `Đang xử lý hậu kỳ: ${count} album`,
+      openAlbumsCta: "Mở album",
+    },
+    upcomingSessions: {
+      title: "Ca chụp hôm nay & sắp tới",
+      viewAllCta: "Xem tất cả",
+      todayBadge: "Hôm nay",
+      clientPrefix: (name: string) => `Khách: ${name}`,
+      detailCta: "Chi tiết",
+      emptyTitle: "Chưa có ca chụp nào sắp tới",
+      emptyDesc: "Tạo lịch hẹn mới để quản lý khung giờ chụp, địa điểm và tiến độ cọc.",
+      emptyCta: "Tạo lịch hẹn mới",
+    },
+    dueAlbums: {
+      title: "Hạn giao ảnh & Hậu kỳ",
+      manageCta: "Quản lý album",
+      dueDatePrefix: (date: string) => `Hạn giao: ${date}`,
+      noDueDate: "Chưa đặt ngày hẹn giao",
+      dueTodayBadge: "Giao hôm nay",
+      overdueBadge: "Quá hạn",
+      statuses: {
+        draft: "Bản nháp",
+        awaiting_client: "Chờ khách chọn",
+        client_selecting: "Khách đang chọn",
+        client_done: "Đã chốt ảnh",
+        retouching: "Đang retouch",
+        ready: "Sẵn sàng giao",
+        delivered: "Đã bàn giao",
+      },
+      emptyTitle: "Tất cả album đã được bàn giao đúng hạn",
+      emptyDesc: "Không có album nào đang chờ chọn ảnh hoặc trễ hẹn hậu kỳ.",
+      emptyCta: "Mở danh sách album",
+    },
+    calendar: {
+      monthHeading: (month: string) => `Tháng ${month}`,
+      weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
+      prevMonthAria: "Tháng trước",
+      nextMonthAria: "Tháng sau",
+      todayBtn: "Hôm nay",
+      sessionDotTitle: "Có lịch chụp",
+      dueDotTitle: "Hạn giao ảnh",
+      legendSession: "Lịch chụp",
+      legendDue: "Hạn giao ảnh",
+      selectedDayLabel: (date: string) => `Ngày ${date}`,
+      dueItemPrefix: (title: string) => `Hạn giao: ${title}`,
+      openLinkLabel: "Mở",
+      emptyDayText: "Không có lịch chụp hay hạn giao ảnh vào ngày này.",
+      quickBookDayCta: "Đặt lịch mới",
+    },
+    statusCard: {
+      actionItemsHeading: (count: number) => `Cần lưu ý (${count})`,
+      healthyHeading: "Trạng thái vận hành",
+      healthyTitle: "Mọi lịch chụp & công nợ đều ổn định",
+      healthyDesc: "Không có album quá hạn hay công nợ tồn đọng cần xử lý gấp.",
+    },
+    title: "Tổng quan Studio",
+    subtitle: "Theo dõi nhanh tiến độ 5 nhóm công việc và lịch chụp sắp tới",
+    upcomingTitle: "Ca chụp hôm nay & sắp tới",
+    upcomingEmpty: "Chưa có ca chụp nào sắp diễn ra.",
+    pipelineTitle: "Bảng tiến độ lịch hẹn (5 nhóm)",
+    columns: {
+      pending: "Chờ xác nhận",
+      confirmed: "Đã xác nhận",
+      shooting: "Đang chụp",
+      postProduction: "Chọn ảnh / Hậu kỳ",
+      completed: "Hoàn thành",
+    },
+    actionItems: {
+      debtTitle: (amountStr: string) => `Lịch hoàn thành còn nợ ${amountStr}`,
+      debtCta: "Thu nốt",
+      albumTodayTitle: (title: string) => `Hạn giao ảnh hôm nay: ${title}`,
+      albumTodayDetail: "Kiểm tra tiến độ retouch và bàn giao đúng hẹn cho khách",
+      albumTodayCta: "Mở album",
+      albumDoneTitle: (title: string) => `Khách đã chốt ảnh: ${title}`,
+      albumDoneDetail: "Lấy mã ảnh khách chọn và chuyển sang retouch",
+      albumDoneCta: "Xem mã",
+      albumOverdueTitle: (dateStr: string) => `Album quá hạn (${dateStr})`,
+      albumOverdueCta: "Xử lý",
+    },
+    albumStatuses: {
+      draft: "Bản nháp",
+      awaiting_client: "Chờ khách chọn",
+      client_selecting: "Khách đang chọn",
+      client_done: "Đã chốt ảnh",
+      retouching: "Đang retouch",
+      ready: "Sẵn sàng giao",
+      delivered: "Đã bàn giao",
+    },
+    client: {
+      heading: "Tổng quan",
+      todayLabel: (dateStr: string) => `Hôm nay: ${dateStr}`,
+      monthlyRevenueTitle: (monthLabel: string) => `Tổng doanh thu tháng ${monthLabel}`,
+      cashInPrefix: "Thực thu tháng:",
+      netProfitPrefix: "Lợi nhuận ròng:",
+      customerDebtPrefix: "Khách còn nợ:",
+      todaySessionsTitle: "Lịch chụp hôm nay",
+      todaySessionsCountDesc: (count: number) => `${count} ca chụp diễn ra trong ngày`,
+      todaySessionsEmptyDesc: "Không có lịch chụp hôm nay",
+      viewScheduleLink: "Xem lịch →",
+      dueTodayTitle: "Hạn giao ảnh hôm nay",
+      postProcessingCount: (count: number) => `Đang xử lý hậu kỳ: ${count} album`,
+      openAlbumsLink: "Mở album →",
+      upcomingSectionTitle: "Ca chụp hôm nay & sắp tới",
+      viewAllLink: "Xem tất cả",
+      upcomingEmpty: "Chưa có ca chụp nào sắp tới.",
+      todayBadge: "Hôm nay",
+      clientPrefix: "Khách:",
+      detailLink: "Chi tiết",
+      dueSectionTitle: "Hạn giao ảnh & Hậu kỳ",
+      manageAlbumsLink: "Quản lý album",
+      dueEmpty: "Tất cả album đã được bàn giao đúng hạn.",
+      dueDatePrefix: (dateStr: string) => `Hạn giao: ${dateStr}`,
+      noDueDate: "Chưa đặt ngày hẹn giao",
+      dueTodayBadge: "Giao hôm nay",
+      overdueBadge: "Quá hạn",
+      calendarMonthTitle: (monthNum: string | number) => `THÁNG ${monthNum}`,
+      prevMonthAria: "Tháng trước",
+      todayBtn: "Hôm nay",
+      nextMonthAria: "Tháng sau",
+      hasSessionTitle: "Có lịch chụp",
+      hasDueAlbumTitle: "Hạn giao ảnh",
+      legendSession: "Lịch chụp",
+      legendDueAlbum: "Hạn giao ảnh",
+      selectedDayTitle: (dateStr: string) => `Ngày ${dateStr}`,
+      selectedDayEmpty: "Không có lịch chụp hay hạn giao ảnh vào ngày này.",
+      dueAlbumItemPrefix: "🖼️ Hạn giao:",
+      openShortLink: "Mở",
+      attentionTitle: (count: number) => `Cần lưu ý (${count})`,
+      statusOkTitle: "Trạng thái vận hành",
+      statusOkHeadline: "Mọi lịch chụp & công nợ đều ổn định",
+      statusOkDesc: "Không có album quá hạn hay công nợ tồn đọng cần xử lý gấp.",
+    },
+  },
+  placeholders: {
+    phaseCTitle: "Tính năng thuộc Phase C",
+    phaseCDesc: "Phiếu xác nhận snapshot và Báo cáo tài chính chi tiết sẽ được triển khai ở Phase C.",
+    phaseDTitle: "Tính năng thuộc Phase D",
+    phaseDDesc: "Quản lý Album Google Drive và trang khách chọn ảnh không cần đăng nhập sẽ được triển khai ở Phase D.",
+  },
+  errors: {
+    unauthorized: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    validationDefault: "Dữ liệu nhập vào không hợp lệ.",
+    internal: "Đã xảy ra lỗi hệ thống. Vui lòng thử lại.",
+    db: {
+      unknown: "Đã xảy ra lỗi không xác định. Vui lòng thử lại.",
+      unique: "Dữ liệu đã tồn tại hoặc bị trùng lặp.",
+      foreignKey: "Dữ liệu đang được liên kết ở mục khác hoặc tham chiếu không tồn tại.",
+      exclusion: "Khung giờ này bị trùng với một ca chụp khác. Vui lòng chọn khung giờ khác.",
+      check: "Dữ liệu không thỏa mãn điều kiện ràng buộc của hệ thống.",
+      invalidFormat: "Định dạng dữ liệu gửi lên không hợp lệ.",
+      forbidden: "Bạn không có quyền thực hiện thao tác này.",
+      notFound: "Không tìm thấy dữ liệu yêu cầu.",
+      fallback: "Không thể lưu thay đổi lúc này. Vui lòng thử lại sau.",
+    },
+    validation: {
+      invalidUuid: "Mã định danh không hợp lệ.",
+      invalidDate: "Ngày không đúng định dạng YYYY-MM-DD.",
+      invalidTime: "Giờ không đúng định dạng HH:mm.",
+      invalidMonth: "Tháng không đúng định dạng YYYY-MM.",
+      urlMaxLength: "Đường dẫn tối đa 500 ký tự.",
+      urlHttpsRequired: "Đường dẫn phải bắt đầu bằng https:// và đúng định dạng URL.",
+      urlHttpsProtocol: "Đường dẫn phải sử dụng giao thức bảo mật https://.",
+    },
+  },
+  notFound: {
+    badge: "404 • Không tìm thấy trang",
+    title: "Đường dẫn không tồn tại hoặc đã thay đổi",
+    description: "Nội dung bạn đang truy cập có thể đã bị xóa hoặc đường dẫn không chính xác.",
+    backHome: "Quay về Tổng quan",
+  },
+  globalError: {
+    title: "Hệ thống gặp gián đoạn tạm thời",
+    description: "Sự cố đã được ghi nhận tự động. Vui lòng thử tải lại trang hoặc quay lại sau ít phút.",
+    digestPrefix: "Mã sự cố:",
+    reload: "Tải lại trang",
+  },
+  appShell: {
+    navTop: {
+      dashboard: "Tổng quan",
+      schedule: "Lịch làm việc",
+    },
+    navGroups: {
+      customersTitle: "Khách hàng",
+      bookings: "Quản lý đặt lịch",
+      albums: "Album ảnh",
+      clients: "Data khách hàng",
+      profileTitle: "Profile",
+      settings: "Cài đặt",
+      portfolio: "Album mẫu",
+    },
+    navBottom: {
+      finance: "Tài chính",
+    },
+    openMenuAria: "Mở menu điều hướng",
+    closeMenuAria: "Đóng menu",
+    quickBook: "Đặt lịch",
+    welcomeTitle: "Chào mừng trở lại Studio 👋",
+    welcomeSubtitle: "Không gian quản lý vận hành, lịch chụp & bàn giao ảnh",
+    bottomNav: {
+      dashboard: "Tổng quan",
+      bookings: "Đặt lịch",
+      albums: "Album ảnh",
+      finance: "Tài chính",
+      more: "Thêm",
+    },
+  },
+  publicAlbumPage: {
+    notFoundTitle: "Không tìm thấy Album",
+    notFoundDesc:
+      "Đường dẫn chọn ảnh này không tồn tại, đã hết hạn hoặc đang ở chế độ nháp. Vui lòng liên hệ Studio để được cấp lại link mới.",
+    metaNotFoundTitle: "Không tìm thấy album chọn ảnh",
+    metaTitle: (title: string, studioName: string) => `Chọn ảnh: ${title} | ${studioName}`,
+    metaDescWithClient: (clientName: string, studioName: string) =>
+      `Cổng chọn ảnh retouch dành riêng cho khách hàng ${clientName} tại ${studioName}.`,
+    metaDescGeneric: (studioName: string) =>
+      `Cổng chọn ảnh retouch trực tuyến của ${studioName}.`,
+    footerNoticePrefix:
+      "Bằng việc truy cập và gửi danh sách mã ảnh chọn, bạn xác nhận đồng ý để Studio xử lý thông tin phục vụ bàn giao ảnh theo ",
+    footerPrivacyLink: "Chính sách Bảo vệ Dữ liệu Cá nhân (Nghị định 13/2023/NĐ-CP)",
+  },
+  customerPage: {
+    metaTitle: "Bộ sưu tập ảnh mẫu | Ni Studio",
+    metaDesc: "Khám phá các album ảnh Concept và Ngoại cảnh được thực hiện bởi Ni Studio.",
+    albumMetaTitle: (albumName: string, groupName: string) =>
+      `${albumName} (${groupName}) | Ni Studio`,
+    albumMetaDesc: (albumName: string, groupName: string) =>
+      `Xem bộ ảnh ${albumName} thuộc danh mục ${groupName} thực hiện bởi Ni Studio.`,
+    albumDetail: {
+      back: "Quay lại",
+      photoCount: (count: number) => `${count} ảnh`,
+      emptyAlbum: "Không tìm thấy hình ảnh trong album này.",
+      backToAlbums: "Quay lại chọn Album",
+      closeLightboxAria: "Đóng",
+      prevPhotoAria: "Ảnh trước",
+      nextPhotoAria: "Ảnh tiếp theo",
+    },
+    portfolio: {
+      previewHint: "Đang xem trước • Nhấn để mở",
+      workCount: (count: number) => `${count} tác phẩm`,
+      albumCount: (count: number) => `${count} Album`,
+      emptyGroup: (title: string) => `Chưa có album nào trong mục ${title}.`,
+      tabAll: "Tất cả",
+      tabConcepts: "Concepts",
+      tabOutdoor: "Ngoại cảnh",
+    },
+  },
+  privacyPage: {
+    metaTitle: "Chính sách Bảo vệ Dữ liệu Cá nhân | Ni Studio",
+    metaDesc: "Thông báo xử lý dữ liệu cá nhân tuân thủ Nghị định 13/2023/NĐ-CP.",
+    backToPortfolio: "Quay lại trang Portfolio",
+    title: "Chính sách Bảo vệ Dữ liệu Cá nhân",
+    subtitle: "Tuân thủ Nghị định số 13/2023/NĐ-CP của Chính phủ Việt Nam",
+    section1Title: "1. Phân loại dữ liệu cá nhân thu thập",
+    section1BeforeStrong: "Studio chỉ thu thập ",
+    section1Strong: "Dữ liệu cá nhân cơ bản",
+    section1AfterStrong:
+      " ở mức tối thiểu phục vụ dịch vụ nhiếp ảnh, bao gồm: Họ tên, số điện thoại liên hệ, đường dẫn mạng xã hội (Facebook/Zalo/Instagram) do khách hàng chủ động cung cấp và hình ảnh buổi chụp. Studio không thu thập dữ liệu cá nhân nhạy cảm trái quy định pháp luật.",
+    section2Title: "2. Mục đích xử lý dữ liệu",
+    section2Items: [
+      "Xác nhận lịch hẹn, điều phối ca chụp và bàn giao album ảnh gốc/retouch.",
+      "Xuất phiếu xác nhận dịch vụ, theo dõi thanh toán và chăm sóc khách hàng.",
+      "Hình ảnh chỉ được đăng tải công khai trên trang Portfolio khi có sự đồng ý rõ ràng từ khách hàng.",
+    ],
+    section3Title: "3. Lưu trữ & Biện pháp bảo vệ",
+    section3Body:
+      "Dữ liệu được mã hóa đường truyền (HTTPS/TLS), lưu trữ trên hạ tầng cơ sở dữ liệu phân quyền chặt chẽ (Row-Level Security) và chỉ nhân sự được ủy quyền của Studio mới có quyền truy cập.",
+    section4Title: "4. Quyền của Chủ thể dữ liệu (Điều 9, 14, 16 NĐ 13)",
+    section4Body:
+      "Khách hàng có quyền yêu cầu Studio: (a) Cung cấp bản sao toàn bộ dữ liệu cá nhân đang lưu trữ; (b) Chỉnh sửa thông tin sai lệch; hoặc (c) Rút lại sự đồng ý, gỡ bỏ ảnh khỏi Portfolio và ẩn danh hóa/xóa thông tin định danh khỏi hệ thống CRM bất cứ lúc nào bằng cách liên hệ trực tiếp với Studio.",
+  },
+  albums: {
+    subtitle:
+      "Quản lý link ảnh gốc Google Drive, chia sẻ link chọn ảnh cho khách và nhận danh sách mã ảnh retouch",
+    validation: {
+      invalidId: "Mã album không hợp lệ.",
+      invalidStatus: "Trạng thái album không hợp lệ.",
+      titleRequired: "Vui lòng nhập tên Album.",
+      titleMax: "Tên Album tối đa 160 ký tự.",
+      maxSelectableInt: "Số ảnh tối đa phải là số nguyên.",
+      maxSelectableMin: "Số ảnh tối đa phải lớn hơn 0.",
+      maxSelectableMax: "Số ảnh tối đa không vượt quá 5000.",
+      invalidBooking: "Lịch hẹn được chọn không hợp lệ.",
+      invalidDueDate: "Hạn chọn ảnh không hợp lệ.",
+      invalidToken: "Đường dẫn album không hợp lệ.",
+      fileCodeRequired: "Mã ảnh không được để trống.",
+      fileCodeMax: "Mỗi mã ảnh tối đa 120 ký tự.",
+      filesMax: "Danh sách chọn tối đa 1000 mã ảnh.",
+      noteMax: "Ghi chú tối đa 1000 ký tự.",
+      submitInvalid: "Dữ liệu gửi lên không hợp lệ.",
+      lockedOrExpired: "Album này đã khóa chỉnh sửa hoặc đường dẫn không còn hiệu lực.",
+    },
+    public: {
+      quotaProgressLabel: "Tiến độ chọn ảnh",
+      quotaUnlimited: "Không giới hạn số lượng",
+      quotaReached: "Đã đủ số lượng gói",
+      bulkPlaceholder: "VD: IMG_012, IMG_045, IMG_089...",
+      detectedCodesCount: (count: number) => `Nhận diện ${count} mã ảnh hợp lệ`,
+      filterPlaceholder: "Tìm nhanh mã ảnh đã chọn...",
+      sortAddedBtn: "Thứ tự thêm",
+      sortAlphaBtn: "A → Z",
+      clearAllBtn: "Xóa tất cả",
+      clearAllConfirmTitle: "Xóa toàn bộ mã ảnh đã chọn?",
+      clearAllConfirmDesc: (count: number) =>
+        `Thao tác này sẽ gỡ toàn bộ ${count} mã ảnh khỏi danh sách hiện tại.`,
+      clearAllConfirmBtn: "Xóa tất cả",
+      clearedAllToast: "Đã xóa toàn bộ danh sách mã ảnh.",
+      copyListBtn: "Sao chép danh sách",
+      copiedListToast: (count: number) => `Đã sao chép ${count} mã ảnh vào bộ nhớ tạm.`,
+      noFilterMatch: (query: string) => `Không tìm thấy mã "${query}" trong danh sách đã chọn.`,
+      quickAddFromFilter: (code: string) => `Thêm nhanh "${code}"`,
+      addedHighlightToast: (count: number) => `Đã thêm ${count} mã ảnh vào danh sách.`,
+      autoDraftSavedHint: "Tự động lưu nháp trên thiết bị",
+      lockedHelperNote: "Danh sách đã chốt và khóa chỉnh sửa. Liên hệ studio nếu cần thay đổi.",
+      stickySelectedSummary: (count: number, max?: number | null) =>
+        max ? `${count} / ${max} ảnh` : `${count} ảnh đã chọn`,
+      stickySaveShort: "Lưu nháp",
+      stickySubmitShort: "Gửi chốt",
+      duplicateFilesToast: "Các mã ảnh này đã có trong danh sách chọn.",
+      maxAllowedError: (max: number, current: number) =>
+        `Gói của bạn chỉ chọn tối đa ${max} ảnh (bạn đang chọn ${current} ảnh).`,
+      emptyBeforeFinalizeToast: "Vui lòng nhập ít nhất 1 mã ảnh trước khi gửi chốt.",
+      finalizeConfirmTitle: "Xác nhận chốt danh sách ảnh",
+      finalizeConfirmDesc: (count: number) =>
+        `Xác nhận chốt danh sách ${count} ảnh đã chọn? Sau khi chốt bạn sẽ không thể tự chỉnh sửa thêm.`,
+      finalizeConfirmBtn: "Gửi & Chốt danh sách",
+      finalizedToast: "Đã gửi danh sách ảnh thành công! Studio sẽ tiến hành retouch theo lựa chọn của bạn.",
+      savedDraftToast: "Đã lưu nháp danh sách ảnh của bạn. Bạn có thể quay lại chọn tiếp bất cứ lúc nào.",
+      statusLocked: "Đã chốt danh sách",
+      statusOpen: "Đang mở chọn ảnh",
+      clientPrefix: (name: string) => `Khách hàng: ${name} • `,
+      dueDatePrefix: (dateStr: string) => `Hạn gửi chọn ảnh: ${dateStr}`,
+      retouchSubtitle: "Chọn ảnh retouch",
+      step1Title: "Bước 1: Mở thư mục xem ảnh gốc",
+      step1Desc: "Xem tên/mã số dưới mỗi bức ảnh trên Google Drive rồi nhập vào bên dưới.",
+      openDriveBtn: "Mở Google Drive",
+      restoredDraftBeforeStrong: "Đã khôi phục bản chọn ảnh tạm thời trên trình duyệt của bạn. Hãy bấm ",
+      restoredDraftStrong1: "Lưu nháp",
+      restoredDraftMiddle: " hoặc ",
+      restoredDraftStrong2: "Gửi & Chốt danh sách ảnh",
+      restoredDraftAfterStrong: " để lưu lên hệ thống Studio.",
+      step2Label: "Bước 2: Nhập từng mã ảnh (VD: IMG_1024 hoặc 1024)",
+      singleCodePlaceholder: "Nhập mã ảnh rồi bấm Thêm...",
+      addCodeBtn: "Thêm",
+      bulkLabel: "Hoặc dán nhiều mã ảnh cùng lúc (cách nhau bằng dấu phẩy, dấu cách hoặc xuống dòng)",
+      addBulkBtn: "Thêm loạt",
+      selectedListLabel: (count: number) => `Danh sách ảnh đã chọn (${count}`,
+      remainingSelectable: (count: number) => `Còn được chọn thêm: ${count} ảnh`,
+      noSelectedCodes: "Chưa có mã ảnh nào được thêm.",
+      removeCodeAria: (code: string) => `Bỏ chọn ${code}`,
+      noteLabel: "Ghi chú chỉnh sửa cho Studio (tùy chọn)",
+      notePlaceholder: "VD: Làm mịn da tự nhiên, bóp gọn tay ở tấm IMG_045...",
+      saveDraftBtn: "Lưu nháp",
+      finalizeBtn: "Gửi & Chốt danh sách ảnh",
+    },
+    statuses: {
+      draft: "Bản nháp",
+      awaiting_client: "Chờ khách chọn",
+      client_selecting: "Khách đang chọn",
+      client_done: "Khách đã chốt ảnh",
+      retouching: "Đang retouch",
+      ready: "Đã xong ảnh chỉnh",
+      delivered: "Đã bàn giao",
+    },
+    manage: {
+      createdToast: "Đã tạo Album và sinh link chọn ảnh cho khách.",
+      copiedLinkToast: "Đã sao chép đường dẫn chọn ảnh cho khách.",
+      copyGreetingNamed: (name: string) => `Chào ${name},`,
+      copyGreetingGeneric: "Chào bạn,",
+      copyMaxLine: (max: number) => `• Số lượng ảnh chọn retouch: tối đa ${max} ảnh`,
+      copyDueLine: (dateStr: string) => `• Hạn gửi chọn ảnh: ${dateStr}`,
+      copyIntroLine: (greeting: string, title: string) =>
+        `${greeting} Studio gửi bạn link chọn ảnh retouch cho bộ "${title}" nhé:`,
+      copyLinkLine: (url: string) => `👉 Link chọn ảnh: ${url}`,
+      copyInstructionLine:
+        'Bạn mở link trên, bấm "Mở Google Drive" để xem ảnh gốc rồi nhập mã số ảnh bạn ưng ý giúp Studio nha!',
+      copiedMessageToast: "Đã chép mẫu tin nhắn gửi khách (Zalo/Messenger).",
+      copiedCodesToast: (count: number) => `Đã sao chép ${count} mã ảnh vào bộ nhớ tạm.`,
+      createCardTitle: "Tạo Album gửi khách chọn ảnh",
+      createCardDesc:
+        "Dán link thư mục Google Drive chứa ảnh gốc để hệ thống tạo đường dẫn riêng cho khách nhập mã ảnh cần retouch (không cần đăng nhập).",
+      bookingSearchLabel: "Gắn với lịch hẹn (tìm tên khách, SĐT hoặc mã lịch)",
+      bookingSearchPlaceholder: "Gõ tên khách hàng để tìm lịch hẹn...",
+      clearBookingTitle: "Bỏ chọn lịch hẹn",
+      noBookingOption: "-- Không gắn lịch hẹn --",
+      noBookingMatch: "Không tìm thấy khách hàng hoặc lịch hẹn phù hợp.",
+      titleLabel: "Tên Album hiển thị cho khách *",
+      titlePlaceholder: "VD: Album Ảnh Cưới - Minh Anh",
+      driveLinkLabel: "Link Google Drive / Kho ảnh gốc *",
+      maxSelectableLabel: "Số ảnh tối đa được chọn",
+      maxSelectablePlaceholder: "Không giới hạn",
+      dueDateLabel: "Hạn chọn ảnh",
+      createBtn: "Tạo Album & Lấy link chia sẻ",
+      searchPlaceholder: "Tìm album theo tên khách hàng, tên album hoặc mã lịch...",
+      allStatusesOption: (count: number) => `Tất cả trạng thái (${count})`,
+      emptyNoAlbums: "Chưa có album nào. Hãy tạo album đầu tiên ở khung phía trên.",
+      emptyNoMatch: "Không tìm thấy album nào khớp với từ khóa tìm kiếm.",
+      clientPrefix: (name: string) => `Khách: ${name} • `,
+      limitLabel: "Giới hạn:",
+      maxPhotosValue: (max: number) => `${max} ảnh`,
+      unlimitedValue: "Không giới hạn",
+      dueDatePrefix: (dateStr: string) => ` • Hạn chọn: ${dateStr}`,
+      driveOriginalBtn: "Drive gốc",
+      copiedLinkBtn: "Đã chép link",
+      copyLinkBtn: "Copy link khách",
+      copyMessageTitle: "Chép sẵn nội dung tin nhắn kèm link để gửi Zalo/Messenger",
+      copiedMessageBtn: "Đã chép mẫu",
+      copyMessageBtn: "Chép tin nhắn",
+      previewTitle: "Mở thử trang khách chọn ảnh",
+      regenerateTitle: "Cấp lại link chia sẻ mới",
+      regenerateDesc:
+        "Tạo lại link mới sẽ làm vô hiệu hóa link cũ đã gửi cho khách và mở lại trạng thái chờ khách chọn. Tiếp tục?",
+      regenerateConfirmBtn: "Tạo link mới",
+      regeneratedToast: "Đã cấp lại đường dẫn chia sẻ mới.",
+      deleteTitle: "Xóa Album",
+      deleteDesc: (title: string) => `Bạn có chắc muốn xóa album "${title}"?`,
+      deleteConfirmBtn: "Xóa Album",
+      deletedToast: "Đã xóa Album.",
+      selectedCodesLabel: (count: number) => `Ảnh khách đã chọn (${count}`,
+      copyCodesBtn: "Chép danh sách mã ảnh",
+      noSelectedCodes: "Khách chưa gửi danh sách mã ảnh nào.",
+      clientNoteLabel: "Ghi chú của khách:",
+    },
+  },
+  documents: {
+    validation: {
+      selectBooking: "Vui lòng chọn lịch hẹn cần xuất phiếu.",
+      bookingNotFound: "Không tìm thấy dữ liệu lịch hẹn.",
+      invalidDocOrBooking: "Mã phiếu xác nhận hoặc lịch hẹn không hợp lệ.",
+      bookingDeletedCannotSync: "Lịch hẹn gốc đã bị xóa nên không thể đồng bộ.",
+      invalidDocId: "Mã phiếu xác nhận không hợp lệ.",
+    },
+    syncedToast: (code: string) => `Đã đồng bộ số liệu mới nhất cho phiếu ${code}.`,
+    createdToast: "Đã xuất Phiếu xác nhận (Snapshot) mới.",
+    syncedDetailToast: (code: string) => `Đã đồng bộ lại dữ liệu mới nhất cho phiếu ${code}.`,
+    deleteConfirmTitle: "Xóa phiếu xác nhận",
+    deleteConfirmDesc: (code: string) => `Bạn có chắc muốn xóa phiếu xác nhận "${code}" không?`,
+    deleteConfirmBtn: "Xóa phiếu",
+    deletedToast: "Đã xóa phiếu xác nhận.",
+    createCardTitle: "Xuất Phiếu xác nhận dịch vụ (Snapshot)",
+    createCardDesc:
+      "Dữ liệu tên Studio, gói chụp, ca chụp và công nợ tại thời điểm xuất sẽ được đóng băng cố định để gửi cho khách.",
+    selectBookingPlaceholder: "-- Chọn lịch hẹn cần xuất phiếu --",
+    createBtn: "Xuất phiếu xác nhận",
+    empty: "Chưa có phiếu xác nhận nào. Hãy chọn một lịch hẹn phía trên để xuất phiếu đầu tiên.",
+    clientLabel: "Khách hàng:",
+    lastSyncedLabel: "Đồng bộ lần cuối:",
+    syncTitle: "Cập nhật lại số liệu mới nhất từ lịch hẹn",
+    syncBtn: "Đồng bộ",
+    modal: {
+      headerTitle: (clientName: string) => `Phiếu xác nhận dịch vụ • ${clientName}`,
+      syncLatestBtn: "Đồng bộ mới nhất",
+      printBtn: "In / Lưu PDF",
+      closeAria: "Đóng phiếu xác nhận",
+      docHeading: "PHIẾU XÁC NHẬN DỊCH VỤ",
+      docCodePrefix: "Mã phiếu:",
+      docDatePrefix: "Ngày xuất:",
+      clientHeading: "Khách hàng",
+      noPhone: "Chưa có SĐT",
+      bookingHeading: "Buổi chụp",
+      section1Title: "1. Thời gian & Địa điểm chụp",
+      noSessions: "Chưa ấn định khung giờ cụ thể.",
+      locationPrefix: " • Địa điểm:",
+      section2Title: "2. Hạng mục dịch vụ & Chi phí",
+      noItems: "Chưa có hạng mục dịch vụ chi tiết.",
+      totalLabel: "Tổng cộng",
+      paidLabel: "Đã thanh toán / Cọc",
+      remainingLabel: "Số tiền còn lại",
+      section3Title: "3. Ghi chú buổi chụp",
+    },
+  },
+  finance: {
+    subtitle: "Báo cáo doanh thu thực tế, dòng tiền thu/chi và lợi nhuận Studio theo tháng",
+    validation: {
+      invalidPaidAt: "Ngày thanh toán không hợp lệ.",
+      invalidUpdateData: "Dữ liệu cập nhật chi phí không hợp lệ.",
+      invalidExpenseId: "Mã khoản chi không hợp lệ.",
+      invalidScope: "Nhóm chi phí không hợp lệ.",
+      categoryRequired: "Vui lòng nhập hạng mục chi phí.",
+      categoryMax: "Nội dung khoản chi tối đa 150 ký tự.",
+      amountInt: "Số tiền phải là số nguyên VND.",
+      amountPositive: "Số tiền chi phí phải lớn hơn 0.",
+      invalidBooking: "Lịch hẹn được chọn không hợp lệ.",
+    },
+    scopes: {
+      booking: "Chi phí theo lịch chụp",
+      general: "Vận hành chung",
+      capex: "Đầu tư thiết bị",
+    },
+    client: {
+      createdExpenseToast: "Đã ghi nhận khoản chi phí mới.",
+      deletedExpenseToast: "Đã xóa khoản chi.",
+      csvReportTitle: "BÁO CÁO TÀI CHÍNH STUDIO",
+      csvMonthLabel: (month: string) => `Tháng ${month}`,
+      csvSummaryHeaders: ["Chỉ tiêu tổng hợp", "Số tiền (VND)"],
+      csvSummaryLabels: {
+        deliveredSales: "Doanh thu hoàn thành",
+        signedRevenue: "Giá trị ký mới",
+        cashIn: "Thực thu tiền mặt / CK",
+        depositIn: "Tiền cọc thu trong tháng",
+        balanceIn: "Thanh toán phần còn lại",
+        cashOut: "Tổng chi phí đã trả",
+        refundOut: "Hoàn tiền khách",
+        grossProfit: "Lợi nhuận gộp",
+        netProfit: "Lợi nhuận ròng",
+        customerDebt: "Tổng khách còn nợ",
+      },
+      csvExpenseSectionTitle: "SỔ CHI TIẾT KHOẢN CHI",
+      csvExpenseHeaders: [
+        "Nhóm chi phí",
+        "Nội dung khoản chi",
+        "Mã lịch",
+        "Tên lịch hẹn",
+        "Số tiền (VND)",
+        "Trạng thái",
+        "Ngày chi",
+      ],
+      paidStatus: "Đã thanh toán",
+      unpaidStatus: "Chưa thanh toán",
+      exportedCsvToast: (month: string) =>
+        `Đã xuất báo cáo tài chính tháng ${month} (CSV chuẩn Excel).`,
+      periodLabel: "Kỳ báo cáo tài chính",
+      revenueRuleNote:
+        "Doanh thu thực tế chỉ ghi nhận các lịch đã chuyển sang trạng thái Hoàn thành",
+      exportCsvBtn: "Xuất CSV",
+      deliveredSalesLabel: "Doanh thu hoàn thành",
+      signedRevenuePrefix: (amount: string) => `Giá trị ký mới: ${amount}`,
+      cashInLabel: "Thực thu tiền mặt/CK",
+      cashInSub: (deposit: string, balance: string) => `Cọc: ${deposit} • Tất toán: ${balance}`,
+      cashOutLabel: "Tổng chi phí đã trả",
+      refundOutPrefix: (amount: string) => `Hoàn khách: ${amount}`,
+      netProfitLabel: "Lợi nhuận ròng",
+      customerDebtPrefix: (amount: string) => `Khách còn nợ: ${amount}`,
+      breakdownTitle: (month: string) => `Bóc tách dòng tiền & Lợi nhuận tháng ${month}`,
+      cashflowInTitle: "Dòng tiền vào & Công nợ",
+      depositInLabel: "Tiền cọc thu trong tháng",
+      balanceInLabel: "Thanh toán phần còn lại",
+      heldDepositLabel: "Cọc đang giữ (lịch chưa xong)",
+      totalDebtLabel: "Tổng khách còn nợ",
+      expensesProfitTitle: "Chi phí & Lợi nhuận",
+      directExpenseLabel: "Chi phí trực tiếp theo lịch",
+      generalExpenseLabel: "Chi phí vận hành chung",
+      grossProfitLabel: "Lợi nhuận gộp",
+      ledgerTitle: "Sổ chi phí Studio",
+      ledgerDesc:
+        "Ghi nhận chi phí thuê studio, makeup, trang phục, thiết bị hoặc vận hành hàng tháng",
+      scopeLabel: "Nhóm chi phí",
+      categoryLabel: "Nội dung khoản chi *",
+      categoryPlaceholder: "VD: Thuê lens, Makeup, Tiền điện...",
+      amountLabel: "Số tiền (VND) *",
+      bookingOptionPlaceholder: "-- Gắn vào lịch hẹn --",
+      addExpenseBtn: "Thêm khoản chi",
+      emptyExpenses: "Chưa có khoản chi phí nào được ghi nhận.",
+      paidAtPrefix: (dateStr: string) => `Đã chi ngày ${dateStr}`,
+      unpaidPayable: "Chưa thanh toán (Công nợ phải trả)",
+      markUnpaidTitle: "Đánh dấu chưa trả",
+      markPaidTitle: "Đánh dấu đã trả",
+    },
+  },
+  portfolio: {
+    groups: {
+      concept: "Concept",
+      outdoor: "Ngoại cảnh",
+    },
+    validation: {
+      invalidFile: "Không tìm thấy tệp ảnh hợp lệ.",
+      fileTooLarge: "Dung lượng ảnh vượt quá giới hạn 5MB.",
+      invalidMime: "Chỉ chấp nhận định dạng ảnh JPG, PNG, WEBP hoặc AVIF.",
+      invalidSignature: "Nội dung tệp không khớp với định dạng ảnh hợp lệ.",
+      uploadFailed: "Tải ảnh lên kho lưu trữ thất bại. Vui lòng thử lại.",
+      invalidPhotoId: "Mã ảnh không hợp lệ.",
+      invalidAlbumName: "Tên album không hợp lệ.",
+      invalidGroup: "Nhóm danh mục không hợp lệ.",
+      albumNameRequired: "Vui lòng nhập tên Album.",
+      albumNameMax: "Tên Album tối đa 120 ký tự.",
+      reorderEmpty: "Danh sách sắp xếp trống.",
+      reorderMax: "Danh sách sắp xếp tối đa 500 ảnh.",
+    },
+    client: {
+      reorderedToast: "Đã lưu vị trí mới.",
+      albumRequiredToast: "Vui lòng chọn hoặc nhập tên Album trước khi tải ảnh lên.",
+      invalidFilesToast: "Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WEBP, AVIF).",
+      uploadFileErrorToast: (name: string, msg: string) => `Lỗi khi tải ảnh "${name}": ${msg}`,
+      saveFileErrorToast: (name: string, msg: string) => `Lỗi khi lưu ảnh "${name}": ${msg}`,
+      uploadedBatchToast: (okCount: number, total: number) =>
+        `Đã tải lên thành công ${okCount}/${total} ảnh.`,
+      savedLinkToast: "Đã lưu link cho Album.",
+      removedLinkToast: "Đã gỡ link khỏi Album.",
+      renameTitle: "Đổi tên Album",
+      renameDesc: (group: string) => `Nhập tên mới cho Album trong nhóm "${group}":`,
+      renamePlaceholder: "Nhập tên Album...",
+      renameConfirmBtn: "Lưu tên mới",
+      renamedToast: "Đã đổi tên Album.",
+      deleteAlbumTitle: "Xóa toàn bộ Album",
+      deleteAlbumDesc: (name: string) =>
+        `Xóa toàn bộ Album "${name}" cùng tất cả ảnh bên trong? Thao tác này không thể hoàn tác.`,
+      deleteAlbumConfirmBtn: "Xóa Album",
+      deletedAlbumToast: "Đã xóa toàn bộ Album.",
+      deletePhotoTitle: "Xóa ảnh khỏi Album",
+      deletePhotoDesc: (indexOneBased: number, albumName: string) =>
+        `Xóa ảnh #${indexOneBased} khỏi Album "${albumName}"?`,
+      deletePhotoConfirmBtn: "Xóa ảnh",
+      deletedPhotoToast: "Đã xóa ảnh.",
+      replacedPhotoToast: "Đã tải ảnh thay thế lên.",
+      savedPhotoToast: "Đã lưu thay đổi ảnh.",
+      pageTitle: "Quản lý Portfolio",
+      pageSubtitle:
+        "Sắp xếp thứ tự hiển thị ảnh, tải lên hàng loạt theo từng Album và đồng bộ trực tiếp ra trang khách hàng.",
+      viewCustomerPageBtn: "Xem trang khách",
+      hasLinkTitle: "Album này đã được gắn link",
+      createAlbumBtn: "+ Tạo Album mới",
+      openLinkBtn: "Mở link",
+      renameBtn: "Đổi tên",
+      deleteAlbumBtn: "Xóa Album",
+      newAlbumLabelBefore: "Tên Album mới trong nhóm ",
+      newAlbumPlaceholder: "VD: Nàng Thơ Mùa Thu 2026...",
+      newAlbumLinkLabel: "Link kho ảnh gốc của Album (tùy chọn)",
+      uploadingProgress: (current: number, total: number) =>
+        `Đang tối ưu & tải ảnh ${current}/${total}...`,
+      dropzoneDesktop: "Kéo thả nhiều ảnh vào đây hoặc ",
+      dropzonePick: "chọn ảnh từ thư viện máy",
+      dropzoneHintBefore: "Chọn nhiều ảnh cùng lúc (JPG, PNG, WEBP) • Thêm vào ",
+      dropzoneNewAlbumFallback: "Album mới",
+      reorderHintDesktop: "Kéo thả thẻ ảnh hoặc dùng nút mũi tên ",
+      reorderHintMobile: "Dùng nút mũi tên trên ảnh ",
+      reorderHintAfter: "để đổi vị trí. Ảnh ",
+      reorderHintCoverSuffix: " làm bìa Album.",
+      totalPhotosLabel: (count: number) => `Tổng cộng: ${count} ảnh`,
+      emptyTitle: "Chưa có ảnh nào trong mục này",
+      emptyDesc: "Hãy chọn ảnh từ thư viện ở khung phía trên để bắt đầu xây dựng Album.",
+      photoAlt: (albumName: string, indexOneBased: number) =>
+        `${albumName} - Ảnh ${indexOneBased}`,
+      coverBadge: "#1 Bìa",
+      zoomTitle: "Xem phóng to",
+      movePrevTitle: "Di chuyển lên trước",
+      setCoverTitle: "Đưa lên đầu làm ảnh bìa",
+      setCoverLabel: "Bìa",
+      isCoverLabel: "Ảnh bìa",
+      moveNextTitle: "Di chuyển ra sau",
+      editPhotoTitle: "Đổi Album / Danh mục / Thay ảnh",
+      editBtnShort: "Sửa",
+      deletePhotoBtnTitle: "Xóa ảnh",
+      linkModalDesc: (group: string) =>
+        `Danh mục: ${group} • Chỉ hiển thị cho Admin đối chiếu`,
+      linkInputLabel: "Đường dẫn kho ảnh gốc (Google Drive / Facebook / Flickr...)",
+      linkModalHintBefore: "Dán link vào ô trên rồi bấm ",
+      linkModalHintStrong: "Lưu link",
+      linkModalHintAfter: ". Xóa trắng ô nếu muốn gỡ link.",
+      openLinkNowBtn: "Mở link ngay",
+      closeBtn: "Đóng",
+      saveLinkBtn: "Lưu link",
+      openPublicAlbumBtn: "Mở trang khách của Album này",
+      editModalTitle: "Chỉnh sửa ảnh",
+      mainGroupLabel: "Danh mục chính",
+      albumNameLabel: "Tên Album",
+      replaceFileLabel: "Thay tệp ảnh khác (tùy chọn)",
+      uploadingNewFile: "Đang tải ảnh mới...",
+      pickNewFile: "Chọn ảnh mới từ thiết bị",
+    },
+  },
+  ui: {
+    confirm: "Xác nhận",
+    closeDialogAria: "Đóng hộp thoại",
+    closeToastAria: "Đóng thông báo",
+  },
+} as const;
+
+===== FILE: src/components/ui/confirm-dialog.tsx =====
+"use client";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react";
+import { Dialog } from "./dialog";
+import { Button } from "./button";
+import { Input } from "./input";
+import { vi } from "@/i18n/vi";
+
+export interface ConfirmOptions {
+  title: string;
+  description?: string;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: "default" | "destructive";
+}
+
+export interface PromptOptions {
+  title: string;
+  description?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  confirmText?: string;
+  cancelText?: string;
+}
+
+interface ConfirmContextValue {
+  confirm: (options: ConfirmOptions) => Promise<boolean>;
+  prompt: (options: PromptOptions) => Promise<string | null>;
+}
+
+const ConfirmContext = createContext<ConfirmContextValue | null>(null);
+
+type ActiveDialogState =
+  | {
+      mode: "confirm";
+      options: ConfirmOptions;
+      resolve: (value: boolean) => void;
+    }
+  | {
+      mode: "prompt";
+      options: PromptOptions;
+      resolve: (value: string | null) => void;
+    };
+
+export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<ActiveDialogState | null>(null);
+  const [inputValue, setInputValue] = useState("");
+  const stateRef = useRef<ActiveDialogState | null>(null);
+
+  const updateState = useCallback((nextState: ActiveDialogState | null) => {
+    stateRef.current = nextState;
+    setState(nextState);
+  }, []);
+
+  const confirm = useCallback(
+    (options: ConfirmOptions) => {
+      return new Promise<boolean>((resolve) => {
+        updateState({ mode: "confirm", options, resolve });
+      });
+    },
+    [updateState]
+  );
+
+  const prompt = useCallback(
+    (options: PromptOptions) => {
+      return new Promise<string | null>((resolve) => {
+        setInputValue(options.defaultValue ?? "");
+        updateState({ mode: "prompt", options, resolve });
+      });
+    },
+    [updateState]
+  );
+
+  const handleClose = useCallback(() => {
+    const current = stateRef.current;
+    if (!current) return;
+    updateState(null);
+    if (current.mode === "confirm") {
+      current.resolve(false);
+    } else {
+      current.resolve(null);
+    }
+  }, [updateState]);
+
+  const handleConfirm = useCallback(() => {
+    const current = stateRef.current;
+    if (!current) return;
+    updateState(null);
+    if (current.mode === "confirm") {
+      current.resolve(true);
+    } else {
+      current.resolve(inputValue);
+    }
+  }, [inputValue, updateState]);
+
+  return (
+    <ConfirmContext.Provider value={{ confirm, prompt }}>
+      {children}
+
+      {state && (
+        <Dialog
+          open={Boolean(state)}
+          onOpenChange={(open) => {
+            if (!open) handleClose();
+          }}
+          title={state.options.title}
+          description={state.options.description}
+        >
+          {state.mode === "prompt" ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleConfirm();
+              }}
+              className="space-y-4"
+            >
+              <Input
+                autoFocus
+                value={inputValue}
+                placeholder={state.options.placeholder}
+                onChange={(e) => setInputValue(e.target.value)}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={handleClose}>
+                  {state.options.cancelText ?? vi.common.cancel}
+                </Button>
+                <Button type="submit">
+                  {state.options.confirmText ?? vi.ui.confirm}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" onClick={handleClose}>
+                {state.options.cancelText ?? vi.common.cancel}
+              </Button>
+              <Button
+                type="button"
+                variant={
+                  state.options.variant === "destructive"
+                    ? "destructive"
+                    : "default"
+                }
+                onClick={handleConfirm}
+              >
+                {state.options.confirmText ?? vi.ui.confirm}
+              </Button>
+            </div>
+          )}
+        </Dialog>
+      )}
+    </ConfirmContext.Provider>
+  );
+}
+
+export function useConfirm(): ConfirmContextValue {
+  const ctx = useContext(ConfirmContext);
+  if (!ctx) {
+    throw new Error("useConfirm must be used within ConfirmProvider");
+  }
+  return ctx;
+}
+
+===== FILE: src/components/ui/toast.tsx =====
+"use client";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { vi } from "@/i18n/vi";
+
+type ToastVariant = "success" | "error" | "info";
+
+interface ToastItem {
+  id: string;
+  variant: ToastVariant;
+  message: string;
+}
+
+interface ToastContextValue {
+  toast: {
+    success: (message: string) => void;
+    error: (message: string) => void;
+    info: (message: string) => void;
+  };
+}
+
+const ToastContext = createContext<ToastContextValue | null>(null);
+
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+
+  const removeToast = useCallback((id: string) => {
+    setItems((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (variant: ToastVariant, message: string) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setItems((prev) => [...prev.slice(-3), { id, variant, message }]);
+      window.setTimeout(() => {
+        removeToast(id);
+      }, 4200);
+    },
+    [removeToast]
+  );
+
+  const value = useMemo<ToastContextValue>(
+    () => ({
+      toast: {
+        success: (message: string) => pushToast("success", message),
+        error: (message: string) => pushToast("error", message),
+        info: (message: string) => pushToast("info", message),
+      },
+    }),
+    [pushToast]
+  );
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+
+      <div
+        aria-live="polite"
+        aria-atomic="true"
+        className="pointer-events-none fixed inset-x-3 bottom-20 z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-full sm:max-w-sm"
+      >
+        {items.map((item) => (
+          <div
+            key={item.id}
+            role="status"
+            className={cn(
+              "pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-lg backdrop-blur-md transition-all",
+              item.variant === "success" &&
+                "border-emerald-200 bg-emerald-50/95 text-emerald-900",
+              item.variant === "error" &&
+                "border-destructive/30 bg-red-50/95 text-destructive",
+              item.variant === "info" &&
+                "border-border bg-card/95 text-foreground"
+            )}
+          >
+            {item.variant === "success" && (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            )}
+            {item.variant === "error" && (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+            )}
+            {item.variant === "info" && (
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            )}
+
+            <p className="flex-1 text-xs leading-relaxed font-medium">{item.message}</p>
+
+            <button
+              type="button"
+              onClick={() => removeToast(item.id)}
+              aria-label={vi.ui.closeToastAria}
+              className="text-current/60 hover:text-current cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast(): ToastContextValue {
+  const ctx = useContext(ToastContext);
+  if (!ctx) {
+    throw new Error("useToast must be used within ToastProvider");
+  }
+  return ctx;
+}
+
+===== FILE: src/components/ui/vn-date-time.tsx =====
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Calendar, Clock, ChevronLeft, ChevronRight } from "lucide-react";
+import { getDateKeyHCM, getMonthGridHCM, shiftYearMonth } from "@/lib/date";
+import { vi } from "@/i18n/vi";
+import { cn } from "@/lib/utils";
+
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+const MINUTES_STEP_5 = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
+const QUICK_SLOTS_24H = [
+  "07:30",
+  "08:00",
+  "09:00",
+  "10:00",
+  "13:30",
+  "14:00",
+  "15:00",
+  "16:00",
+  "17:30",
+  "19:00",
+];
+
+function isoToVnDate(iso?: string): string {
+  if (!iso) return "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!match) return iso;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function vnDateToIso(vnText: string): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(vnText.trim());
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function formatDigitsAsVnDate(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function normalizeTime24(raw: string): string | null {
+  const trimmed = raw.trim();
+  const colonMatch = /^(\d{1,2}):(\d{1,2})$/.exec(trimmed);
+  if (colonMatch) {
+    const h = Number(colonMatch[1]);
+    const m = Number(colonMatch[2]);
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+    return null;
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 4) {
+    const h = Number(digits.slice(0, 2));
+    const m = Number(digits.slice(2, 4));
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+  }
+  return null;
+}
+
+function formatDigitsAsTime24(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+export interface VnDateInputProps {
+  value?: string;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  id?: string;
+  name?: string;
+  allowClear?: boolean;
+}
+
+export function VnDateInput({
+  value = "",
+  onChange,
+  placeholder = vi.dateTimePicker.datePlaceholder,
+  disabled = false,
+  className,
+  id,
+  name,
+  allowClear = true,
+}: VnDateInputProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftText, setDraftText] = useState("");
+  const [viewMonth, setViewMonth] = useState(() =>
+    value && value.length >= 7 ? value.slice(0, 7) : getDateKeyHCM().slice(0, 7)
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [open]);
+
+  const monthCells = useMemo(() => getMonthGridHCM(viewMonth), [viewMonth]);
+  const displayedValue = isEditing ? draftText : isoToVnDate(value);
+
+  const openCalendar = () => {
+    if (disabled) return;
+    setViewMonth(value && value.length >= 7 ? value.slice(0, 7) : getDateKeyHCM().slice(0, 7));
+    setOpen(true);
+  };
+
+  const handleTextChange = (raw: string) => {
+    const formatted = formatDigitsAsVnDate(raw);
+    setDraftText(formatted);
+    if (formatted === "") {
+      onChange?.("");
+      return;
+    }
+    const iso = vnDateToIso(formatted);
+    if (iso) {
+      onChange?.(iso);
+      setViewMonth(iso.slice(0, 7));
+    }
+  };
+
+  const handleBlur = () => {
+    if (isEditing) {
+      const iso = vnDateToIso(draftText);
+      if (iso) {
+        onChange?.(iso);
+      } else if (!draftText.trim()) {
+        onChange?.("");
+      }
+      setIsEditing(false);
+    }
+  };
+
+  const monthNum = Number(viewMonth.slice(5, 7));
+  const yearNum = Number(viewMonth.slice(0, 4));
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <div className="relative flex items-center">
+        <input
+          id={id}
+          name={name}
+          type="text"
+          inputMode="numeric"
+          disabled={disabled}
+          placeholder={placeholder}
+          value={displayedValue}
+          onFocus={() => {
+            setDraftText(isoToVnDate(value));
+            setIsEditing(true);
+          }}
+          onChange={(e) => handleTextChange(e.target.value)}
+          onBlur={handleBlur}
+          className={cn(
+            "flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 pr-9 text-sm shadow-xs tabular-nums transition-colors placeholder:text-muted-foreground focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20 disabled:cursor-not-allowed disabled:opacity-50",
+            className
+          )}
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => (open ? setOpen(false) : openCalendar())}
+          aria-label={vi.dateTimePicker.openCalendarAria}
+          className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-[#0297DE] disabled:pointer-events-none cursor-pointer"
+        >
+          <Calendar className="h-4 w-4" />
+        </button>
+      </div>
+
+      {open && (
+        <div className="absolute left-0 z-50 mt-1.5 w-72 rounded-2xl border border-border bg-white p-3.5 shadow-xl">
+          <div className="mb-3 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setViewMonth((m) => shiftYearMonth(m, -1))}
+              aria-label={vi.dateTimePicker.prevMonthAria}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="text-xs font-bold text-foreground">
+              {vi.dateTimePicker.monthYearLabel(monthNum, yearNum)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setViewMonth((m) => shiftYearMonth(m, 1))}
+              aria-label={vi.dateTimePicker.nextMonthAria}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-bold text-muted-foreground">
+            {vi.dateTimePicker.weekdays.map((wd) => (
+              <div key={wd} className="py-1">
+                {wd}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-0.5">
+            {monthCells.map((cell) => {
+              const isSelected = value === cell.dateKey;
+              return (
+                <button
+                  key={cell.dateKey}
+                  type="button"
+                  onClick={() => {
+                    onChange?.(cell.dateKey);
+                    setIsEditing(false);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex h-8 w-full items-center justify-center rounded-lg text-xs font-medium tabular-nums transition-colors cursor-pointer",
+                    !cell.inCurrentMonth && "text-muted-foreground/40",
+                    cell.inCurrentMonth && !isSelected && "text-foreground hover:bg-accent hover:text-[#0297DE]",
+                    cell.isToday && !isSelected && "ring-1 ring-[#0297DE] font-bold text-[#0297DE]",
+                    isSelected && "bg-[#0297DE] font-bold text-white shadow-2xs"
+                  )}
+                >
+                  {cell.dayNumber}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                const today = getDateKeyHCM();
+                onChange?.(today);
+                setViewMonth(today.slice(0, 7));
+                setIsEditing(false);
+                setOpen(false);
+              }}
+              className="font-semibold text-[#0297DE] hover:underline cursor-pointer"
+            >
+              {vi.dateTimePicker.todayBtn}
+            </button>
+
+            {allowClear && value && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange?.("");
+                  setIsEditing(false);
+                  setOpen(false);
+                }}
+                className="font-medium text-muted-foreground hover:text-destructive cursor-pointer"
+              >
+                {vi.dateTimePicker.clearBtn}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export interface VnTimeInputProps {
+  value?: string;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  id?: string;
+  name?: string;
+}
+
+export function VnTimeInput({
+  value = "",
+  onChange,
+  placeholder = vi.dateTimePicker.timePlaceholder,
+  disabled = false,
+  className,
+  id,
+  name,
+}: VnTimeInputProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftText, setDraftText] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [open]);
+
+  const parsedParts = useMemo(() => {
+    const norm = normalizeTime24(value);
+    if (!norm) return { hour: "", minute: "" };
+    const [h, m] = norm.split(":");
+    return { hour: h, minute: m };
+  }, [value]);
+
+  const displayedValue = isEditing ? draftText : (normalizeTime24(value) ?? value);
+
+  const handleTextChange = (raw: string) => {
+    const formatted = formatDigitsAsTime24(raw);
+    setDraftText(formatted);
+    if (formatted === "") {
+      onChange?.("");
+      return;
+    }
+    const norm = normalizeTime24(formatted);
+    if (norm && formatted.length === 5) {
+      onChange?.(norm);
+    }
+  };
+
+  const handleBlur = () => {
+    if (isEditing) {
+      const norm = normalizeTime24(draftText);
+      if (norm) {
+        onChange?.(norm);
+      } else if (!draftText.trim()) {
+        onChange?.("");
+      }
+      setIsEditing(false);
+    }
+  };
+
+  const selectHour = (hh: string) => {
+    const mm = parsedParts.minute || "00";
+    setIsEditing(false);
+    onChange?.(`${hh}:${mm}`);
+  };
+
+  const selectMinute = (mm: string) => {
+    const hh = parsedParts.hour || "09";
+    setIsEditing(false);
+    onChange?.(`${hh}:${mm}`);
+  };
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <div className="relative flex items-center">
+        <input
+          id={id}
+          name={name}
+          type="text"
+          inputMode="numeric"
+          disabled={disabled}
+          placeholder={placeholder}
+          value={displayedValue}
+          onFocus={() => {
+            setDraftText(normalizeTime24(value) ?? value);
+            setIsEditing(true);
+          }}
+          onChange={(e) => handleTextChange(e.target.value)}
+          onBlur={handleBlur}
+          className={cn(
+            "flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 pr-9 text-sm shadow-xs tabular-nums transition-colors placeholder:text-muted-foreground focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20 disabled:cursor-not-allowed disabled:opacity-50",
+            className
+          )}
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen((v) => !v)}
+          aria-label={vi.dateTimePicker.openTimeAria}
+          className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-[#0297DE] disabled:pointer-events-none cursor-pointer"
+        >
+          <Clock className="h-4 w-4" />
+        </button>
+      </div>
+
+      {open && (
+        <div className="absolute left-0 z-50 mt-1.5 w-64 rounded-2xl border border-border bg-white p-3 shadow-xl">
+          <div className="grid grid-cols-2 gap-2">
+            {/* Cột Giờ 00 -> 23 */}
+            <div>
+              <p className="mb-1.5 text-center text-[11px] font-bold text-muted-foreground">
+                {vi.dateTimePicker.hourColumnTitle}
+              </p>
+              <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-xl border border-border bg-muted/30 p-1">
+                {HOURS_24.map((hh) => {
+                  const active = parsedParts.hour === hh;
+                  return (
+                    <button
+                      key={hh}
+                      type="button"
+                      onClick={() => selectHour(hh)}
+                      className={cn(
+                        "w-full rounded-lg py-1 text-center font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                        active
+                          ? "bg-[#0297DE] text-white shadow-2xs"
+                          : "text-foreground hover:bg-accent hover:text-[#0297DE]"
+                      )}
+                    >
+                      {hh} giờ
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cột Phút 00 -> 55 */}
+            <div>
+              <p className="mb-1.5 text-center text-[11px] font-bold text-muted-foreground">
+                {vi.dateTimePicker.minuteColumnTitle}
+              </p>
+              <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-xl border border-border bg-muted/30 p-1">
+                {MINUTES_STEP_5.map((mm) => {
+                  const active = parsedParts.minute === mm;
+                  return (
+                    <button
+                      key={mm}
+                      type="button"
+                      onClick={() => selectMinute(mm)}
+                      className={cn(
+                        "w-full rounded-lg py-1 text-center font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                        active
+                          ? "bg-[#0297DE] text-white shadow-2xs"
+                          : "text-foreground hover:bg-accent hover:text-[#0297DE]"
+                      )}
+                    >
+                      {mm} phút
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Khung giờ nhanh 24h */}
+          <div className="mt-2.5 border-t border-border pt-2">
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              {vi.dateTimePicker.quickSlotsLabel}
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {QUICK_SLOTS_24H.map((slot) => {
+                const active = (normalizeTime24(value) ?? "") === slot;
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => {
+                      setIsEditing(false);
+                      onChange?.(slot);
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      "rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums transition-colors cursor-pointer",
+                      active
+                        ? "border-[#0297DE] bg-[#0297DE] text-white"
+                        : "border-border bg-white text-foreground hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE]"
+                    )}
+                  >
+                    {slot}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex justify-end border-t border-border pt-2">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded-lg bg-[#0297DE] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0297DE]/90 cursor-pointer"
+            >
+              {vi.dateTimePicker.doneBtn}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+===== FILE: src/components/layout/app-shell.tsx =====
+"use client";
+import { Suspense, use, useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutGrid,
+  Compass,
+  UsersRound,
+  Sparkles,
+  LogOut,
+  Camera,
+  Menu,
+  X,
+  ChevronDown,
+  CalendarCheck,
+  Images,
+  Wallet,
+  Plus,
+} from "lucide-react";
+import { vi } from "@/i18n/vi";
+import { logoutAction } from "@/features/auth/actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const TOP_ITEMS = [
+  { href: "/dashboard", label: vi.appShell.navTop.dashboard, icon: LayoutGrid },
+  { href: "/bookings/schedule", label: vi.appShell.navTop.schedule, icon: Compass },
+] as const;
+
+const NAV_GROUPS = [
+  {
+    key: "customers",
+    title: vi.appShell.navGroups.customersTitle,
+    icon: UsersRound,
+    items: [
+      { href: "/bookings", label: vi.appShell.navGroups.bookings },
+      { href: "/albums", label: vi.appShell.navGroups.albums },
+      { href: "/clients", label: vi.appShell.navGroups.clients },
+    ],
+  },
+  {
+    key: "profile",
+    title: vi.appShell.navGroups.profileTitle,
+    icon: Sparkles,
+    items: [
+      { href: "/settings", label: vi.appShell.navGroups.settings },
+      { href: "/portfolio", label: vi.appShell.navGroups.portfolio },
+      { href: "/models", label: vi.models.navLabel },
+    ],
+  },
+] as const;
+
+const BOTTOM_ITEMS = [
+  { href: "/finance", label: vi.appShell.navBottom.finance, icon: Wallet },
+] as const;
+
+function ResolvedStudioName({
+  promise,
+  className,
+}: {
+  promise: Promise<string>;
+  className: string;
+}) {
+  const name = use(promise);
+  return <span className={className}>{name}</span>;
+}
+
+function StudioNameText({
+  studioNamePromise,
+  className,
+}: {
+  studioNamePromise: Promise<string>;
+  className: string;
+}) {
+  return (
+    <Suspense fallback={<span className={className}>{vi.common.appName}</span>}>
+      <ResolvedStudioName promise={studioNamePromise} className={className} />
+    </Suspense>
+  );
+}
+
+export function AppShell({
+  studioNamePromise,
+  children,
+}: {
+  studioNamePromise: Promise<string>;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    customers: true,
+    profile: true,
+  });
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const toggleGroup = (key: string) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const isActive = (href: string) => {
+    if (href === "/bookings") {
+      return (
+        pathname === "/bookings" ||
+        (pathname.startsWith("/bookings/") &&
+          !pathname.startsWith("/bookings/schedule"))
+      );
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  const navLinkClass = (active: boolean) =>
+    cn(
+      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]",
+      active
+        ? "bg-[#0297DE] text-white font-semibold shadow-2xs"
+        : "font-medium text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
+    );
+
+  const renderNavSections = (onNavigate?: () => void) => (
+    <div className="space-y-1">
+      {TOP_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active = isActive(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            prefetch={true}
+            aria-current={active ? "page" : undefined}
+            onClick={onNavigate}
+            className={navLinkClass(active)}
+          >
+            <Icon
+              className={cn(
+                "h-4 w-4 shrink-0 transition-colors",
+                active ? "text-white" : "text-[#0297DE]"
+              )}
+            />
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+
+      <div className="my-2 border-t border-border" />
+
+      {NAV_GROUPS.map((group) => {
+        const GroupIcon = group.icon;
+        const isOpen = Boolean(openGroups[group.key]);
+        const groupHasActive = group.items.some((sub) => isActive(sub.href));
+
+        return (
+          <div key={group.key} className="space-y-1 pt-0.5">
+            <button
+              type="button"
+              onClick={() => toggleGroup(group.key)}
+              aria-expanded={isOpen}
+              className={cn(
+                "group flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]",
+                groupHasActive && !isOpen
+                  ? "bg-accent text-[#0297DE] font-semibold"
+                  : "text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
+              )}
+            >
+              <span className="flex items-center gap-3">
+                <GroupIcon className="h-4 w-4 shrink-0 text-[#0297DE]" />
+                <span>{group.title}</span>
+              </span>
+              <ChevronDown
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
+                  isOpen && "rotate-180 text-[#0297DE]"
+                )}
+              />
+            </button>
+
+            {isOpen && (
+              <div className="ml-4 space-y-0.5 border-l border-border pl-3 pt-0.5">
+                {group.items.map((sub) => {
+                  const active = isActive(sub.href);
+                  return (
+                    <Link
+                      key={sub.href}
+                      href={sub.href}
+                      prefetch={true}
+                      aria-current={active ? "page" : undefined}
+                      onClick={onNavigate}
+                      className={cn(
+                        "block rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]",
+                        active
+                          ? "bg-[#0297DE] text-white font-semibold shadow-2xs"
+                          : "text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
+                      )}
+                    >
+                      {sub.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      <div className="my-2 border-t border-border" />
+
+      {BOTTOM_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active = isActive(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            prefetch={true}
+            aria-current={active ? "page" : undefined}
+            onClick={onNavigate}
+            className={navLinkClass(active)}
+          >
+            <Icon
+              className={cn(
+                "h-4 w-4 shrink-0 transition-colors",
+                active ? "text-white" : "text-[#0297DE]"
+              )}
+            />
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-background text-foreground print:block print:bg-white">
+      {/* Sidebar cố định trên Laptop / Desktop (>= 1024px) */}
+      <aside className="hidden w-64 shrink-0 border-r border-border bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col print:hidden">
+        <div className="flex h-16 items-center gap-3 border-b border-border px-5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0297DE] text-white shadow-2xs">
+            <Camera className="h-4.5 w-4.5" />
+          </div>
+          <div className="min-w-0">
+            <StudioNameText
+              studioNamePromise={studioNamePromise}
+              className="block truncate text-base font-bold tracking-tight text-foreground"
+            />
+            <span className="block text-[11px] font-medium text-muted-foreground">
+              Studio Workspace
+            </span>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          {renderNavSections()}
+        </nav>
+
+        <div className="border-t border-border p-3">
+          <form action={logoutAction}>
+            <Button
+              type="submit"
+              variant="ghost"
+              className="w-full justify-start gap-3 rounded-lg px-3 text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
+            >
+              <LogOut className="h-4 w-4 shrink-0 text-[#0297DE]" />
+              <span>{vi.common.logout}</span>
+            </Button>
+          </form>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Header trên Điện thoại & iPad (< 1024px) */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-white/95 px-4 backdrop-blur-md lg:hidden print:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label={vi.appShell.openMenuAria}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-white text-foreground hover:bg-accent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]"
+            >
+              <Menu className="h-4.5 w-4.5 text-[#0297DE]" />
+            </button>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0297DE] text-white">
+              <Camera className="h-4 w-4" />
+            </div>
+            <StudioNameText
+              studioNamePromise={studioNamePromise}
+              className="truncate text-sm font-bold text-foreground sm:text-base"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/bookings/new"
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "h-8 rounded-lg bg-[#0297DE] px-3 text-xs font-medium text-white shadow-2xs hover:bg-[#0297DE]/90"
+              )}
+            >
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              {vi.appShell.quickBook}
+            </Link>
+            <form action={logoutAction}>
+              <Button
+                type="submit"
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </form>
+          </div>
+        </header>
+
+        {/* Thanh topbar trên Desktop (>= 1024px) */}
+        <header className="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-border bg-white/95 px-8 backdrop-blur-md lg:flex print:hidden">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">
+              {vi.appShell.welcomeTitle}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {vi.appShell.welcomeSubtitle}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Link
+              href="/bookings/new"
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "h-9 rounded-lg bg-[#0297DE] px-3.5 font-medium text-white shadow-2xs hover:bg-[#0297DE]/90"
+              )}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              {vi.bookings.newBooking}
+            </Link>
+
+            <Link
+              href="/settings"
+              className="flex items-center gap-2.5 rounded-lg border border-border bg-white py-1.5 pl-2 pr-3 text-xs font-semibold text-foreground transition-colors hover:border-[#0297DE] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0297DE] text-white">
+                <Camera className="h-3.5 w-3.5" />
+              </span>
+              <StudioNameText
+                studioNamePromise={studioNamePromise}
+                className="max-w-36 truncate"
+              />
+            </Link>
+          </div>
+        </header>
+
+        {/* Ngăn kéo Menu đầy đủ cho Điện thoại & iPad */}
+        {mobileMenuOpen && (
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-50 bg-[#0b2538]/40 backdrop-blur-xs lg:hidden print:hidden"
+          >
+            <aside
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-full w-72 max-w-[82vw] flex-col border-r border-border bg-white shadow-xl"
+            >
+              <div className="flex h-14 items-center justify-between border-b border-border px-4">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0297DE] text-white">
+                    <Camera className="h-4 w-4" />
+                  </div>
+                  <StudioNameText
+                    studioNamePromise={studioNamePromise}
+                    className="truncate text-sm font-bold text-foreground"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label={vi.appShell.closeMenuAria}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <nav className="flex-1 overflow-y-auto p-3">
+                {renderNavSections(() => setMobileMenuOpen(false))}
+              </nav>
+
+              <div className="border-t border-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                <form action={logoutAction}>
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    className="w-full justify-start gap-3 rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
+                  >
+                    <LogOut className="h-4 w-4 text-[#0297DE]" />
+                    <span>{vi.common.logout}</span>
+                  </Button>
+                </form>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        <main className="flex-1 min-w-0 pb-22 md:pb-8 print:pb-0">
+          <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 print:p-0">
+            {children}
+          </div>
+        </main>
+
+        {/* Thanh điều hướng nhanh dưới đáy trên Điện thoại (< 768px) */}
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-white/95 backdrop-blur-md pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden print:hidden">
+          {[
+            { href: "/dashboard", label: vi.appShell.bottomNav.dashboard, icon: LayoutGrid },
+            { href: "/bookings", label: vi.appShell.bottomNav.bookings, icon: CalendarCheck },
+            { href: "/albums", label: vi.appShell.bottomNav.albums, icon: Images },
+            { href: "/finance", label: vi.appShell.bottomNav.finance, icon: Wallet },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={true}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 px-1 py-1 text-[10px]",
+                  active
+                    ? "font-semibold text-[#0297DE]"
+                    : "font-medium text-muted-foreground hover:text-[#0297DE]"
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="max-w-full truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 px-1 py-1 text-[10px] font-medium text-muted-foreground hover:text-[#0297DE] cursor-pointer"
+          >
+            <Menu className="h-4 w-4 shrink-0" />
+            <span>{vi.appShell.bottomNav.more}</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+===== FILE: src/components/models/models-client.tsx =====
+"use client";
+
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { useRouter } from "next/navigation";
+import {
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  ExternalLink,
+  Phone,
+  Upload,
+  X,
+  ImagePlus,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  Star,
+  AlertTriangle,
+  LayoutGrid,
+  List,
+  Eye,
+  Copy,
+  Check,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  Calendar,
+  SlidersHorizontal,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { compressImageFiles } from "@/lib/image-compress";
+import {
+  createModelAction,
+  updateModelAction,
+  appendModelPhotosAction,
+  deleteModelAction,
+  bulkDeleteModelsAction,
+  createModelStyleAction,
+  updateModelStyleAction,
+  deleteModelStyleAction,
+  reorderModelStylesAction,
+} from "@/features/models/actions";
+import type { StudioModelItem, StudioModelStyleItem } from "@/features/models/queries";
+import { formatDateVN } from "@/lib/date";
+import { vi } from "@/i18n/vi";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+
+type SortKey = "newest" | "updated" | "name_asc" | "most_photos";
+const PAGE_BATCH_SIZE = 24;
+
+function getModelPhotos(m: StudioModelItem): string[] {
+  return Array.from(
+    new Set([m.avatar_url, ...(m.gallery_urls ?? [])].filter((u): u is string => Boolean(u)))
+  );
+}
+
+/**
+ * Ảnh chân dung tối ưu: ưu tiên tải sớm cho 4 thẻ đầu tiên, lazy-load thẻ bên dưới,
+ * giải mã bất đồng bộ và hiển thị shimmer mượt khi đang tải.
+ */
+function ModelPortraitImage({
+  src,
+  alt,
+  priority = false,
+  className,
+}: {
+  src: string;
+  alt: string;
+  priority?: boolean;
+  className?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const hasError = failedSrc === src;
+
+  if (hasError) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-accent/40 text-muted-foreground">
+        <ImagePlus className="h-8 w-8 text-[#0297DE]/50" />
+        <span className="text-xs">Không tải được ảnh</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-muted/40">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        onError={() => setFailedSrc(src)}
+        className={cn(
+          "relative z-10 h-full w-full object-cover object-top transition-transform duration-300",
+          className
+        )}
+      />
+    </div>
+  );
+}
+
+interface ModelGridCardProps {
+  model: StudioModelItem;
+  priority: boolean;
+  isChecked: boolean;
+  isPending: boolean;
+  copiedPhoneId: string | null;
+  onOpenDetail: (id: string) => void;
+  onToggleSelect: (id: string) => void;
+  onOpenLightbox: (model: StudioModelItem, index: number) => void;
+  onOpenEdit: (model: StudioModelItem) => void;
+  onDelete: (model: StudioModelItem) => void;
+  onCopyPhone: (model: StudioModelItem) => void;
+}
+
+const ModelGridCard = memo(function ModelGridCard({
+  model,
+  priority,
+  isChecked,
+  isPending,
+  copiedPhoneId,
+  onOpenDetail,
+  onToggleSelect,
+  onOpenLightbox,
+  onOpenEdit,
+  onDelete,
+  onCopyPhone,
+}: ModelGridCardProps) {
+  const modelPhotos = useMemo(() => getModelPhotos(model), [model]);
+  const cover = modelPhotos[0];
+
+  return (
+    <Card
+      onClick={() => onOpenDetail(model.id)}
+      className={cn(
+        "group cursor-pointer gap-0 overflow-hidden rounded-2xl border bg-white py-0 shadow-2xs transition-all hover:border-[#0297DE]/60 hover:shadow-md",
+        isChecked ? "border-[#0297DE] ring-2 ring-[#0297DE]/20" : "border-border"
+      )}
+    >
+      <div className="relative aspect-[3/4] w-full overflow-hidden bg-accent/40">
+        {cover ? (
+          <ModelPortraitImage
+            src={cover}
+            alt={model.name}
+            priority={priority}
+            className="group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
+            <ImagePlus className="h-8 w-8 text-[#0297DE]/50" />
+            <span className="text-xs">Chưa có ảnh mẫu</span>
+          </div>
+        )}
+
+        <div onClick={(e) => e.stopPropagation()} className="absolute left-2.5 top-2.5">
+          <input
+            type="checkbox"
+            checked={isChecked}
+            onChange={() => onToggleSelect(model.id)}
+            aria-label={`Chọn ${model.name}`}
+            className="h-4 w-4 rounded border-border accent-[#0297DE] shadow-xs cursor-pointer"
+          />
+        </div>
+
+        {modelPhotos.length > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenLightbox(model, 0);
+            }}
+            className="absolute bottom-2.5 right-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-2xs hover:bg-black/85 cursor-pointer"
+          >
+            {vi.models.card.photoCount(modelPhotos.length)}
+          </button>
+        )}
+
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-xl bg-white/95 p-1 shadow-xs backdrop-blur-2xs"
+        >
+          <button
+            type="button"
+            onClick={() => onOpenDetail(model.id)}
+            title={vi.models.card.viewDetail}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+          >
+            <Eye className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenEdit(model)}
+            title={vi.common.edit}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => onDelete(model)}
+            title={vi.common.delete}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <CardContent className="space-y-2.5 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="truncate text-base font-bold text-foreground group-hover:text-[#0297DE]">
+            {model.name}
+          </h3>
+          {model.social_link && (
+            <a
+              href={model.social_link}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-accent px-2 py-0.5 text-[11px] font-semibold text-[#0297DE] hover:underline"
+            >
+              <span>{vi.models.card.openProfile}</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+        </div>
+
+        {model.phone && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground">
+              <Phone className="h-3.5 w-3.5 text-[#0297DE]" />
+              <span>{model.phone}</span>
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopyPhone(model);
+              }}
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+            >
+              {copiedPhoneId === model.id ? (
+                <Check className="h-3 w-3 text-emerald-600" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+            </button>
+          </div>
+        )}
+
+        {model.styles.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {model.styles.map((st) => (
+              <Badge
+                key={st}
+                variant="outline"
+                className="border-[#0297DE]/30 bg-accent/60 text-[11px] font-semibold text-[#0297DE]"
+              >
+                {st}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        {model.notes && (
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {model.notes}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+});
+
+export function ModelsClient({
+  initialModels,
+  initialStyles = [],
+  tableMissing = false,
+  stylesTableMissing = false,
+}: {
+  initialModels: StudioModelItem[];
+  initialStyles?: StudioModelStyleItem[];
+  tableMissing?: boolean;
+  stylesTableMissing?: boolean;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const quickDetailFileRef = useRef<HTMLInputElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
+  const [selectedStyle, setSelectedStyle] = useState<string>("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
+
+  // Form Create / Edit / Duplicate states
+  const [showForm, setShowForm] = useState(false);
+  const [formMode, setFormMode] = useState<"create" | "edit" | "duplicate">("create");
+  const [editingModel, setEditingModel] = useState<StudioModelItem | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [socialLink, setSocialLink] = useState("");
+  const [styles, setStyles] = useState<string[]>([]);
+  const [customStyle, setCustomStyle] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [urlInput, setUrlInput] = useState("");
+  const [notes, setNotes] = useState("");
+
+  // Style Manager CRUD Modal states
+  const [showStyleManager, setShowStyleManager] = useState(false);
+  const [newStyleName, setNewStyleName] = useState("");
+  const [editingStyleId, setEditingStyleId] = useState<string | null>(null);
+  const [editingStyleName, setEditingStyleName] = useState("");
+
+  // Detail Modal & Lightbox states
+  const [detailModelId, setDetailModelId] = useState<string | null>(null);
+  const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    model: StudioModelItem;
+    index: number;
+  } | null>(null);
+
+  const detailModel = useMemo(
+    () => (detailModelId ? (initialModels.find((m) => m.id === detailModelId) ?? null) : null),
+    [detailModelId, initialModels]
+  );
+
+  // Danh sách tag phong cách lấy từ bảng studio_model_styles + các tag tự do trên từng mẫu
+  const { availableStyles, styleCounts } = useMemo(() => {
+    const orderedNames: string[] = [];
+    const seen = new Set<string>();
+
+    const baseList =
+      initialStyles.length > 0
+        ? initialStyles.map((s) => s.name)
+        : [...vi.models.presetStyles];
+
+    for (const sName of baseList) {
+      const clean = sName.trim();
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        orderedNames.push(clean);
+      }
+    }
+
+    const counts: Record<string, number> = { all: initialModels.length };
+    for (const m of initialModels) {
+      for (const st of m.styles) {
+        const clean = st.trim();
+        if (!clean) continue;
+        if (!seen.has(clean)) {
+          seen.add(clean);
+          orderedNames.push(clean);
+        }
+        counts[clean] = (counts[clean] ?? 0) + 1;
+      }
+    }
+    return { availableStyles: orderedNames, styleCounts: counts };
+  }, [initialModels, initialStyles]);
+
+  const activeSelectedStyle =
+    selectedStyle === "all" || availableStyles.includes(selectedStyle)
+      ? selectedStyle
+      : "all";
+
+  // Lọc và sắp xếp tức thì trên Client
+  const filteredModels = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
+    const list = initialModels.filter((m) => {
+      if (activeSelectedStyle !== "all" && !m.styles.includes(activeSelectedStyle)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        (m.phone ?? "").toLowerCase().includes(q) ||
+        (m.notes ?? "").toLowerCase().includes(q) ||
+        m.styles.some((s) => s.toLowerCase().includes(q))
+      );
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "name_asc") {
+        return a.name.localeCompare(b.name, "vi");
+      }
+      if (sortBy === "most_photos") {
+        return getModelPhotos(b).length - getModelPhotos(a).length;
+      }
+      if (sortBy === "updated") {
+        return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [initialModels, deferredSearch, activeSelectedStyle, sortBy]);
+
+  const visibleModels = useMemo(
+    () => filteredModels.slice(0, visibleCount),
+    [filteredModels, visibleCount]
+  );
+
+  // Tự động nạp thêm thẻ khi cuộn xuống gần cuối trang
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || visibleCount >= filteredModels.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(filteredModels.length, prev + PAGE_BATCH_SIZE));
+        }
+      },
+      { rootMargin: "320px" }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [filteredModels.length, visibleCount]);
+
+  // Tải trước ảnh kế tiếp và ảnh trước đó trong Lightbox để bấm chuyển ảnh 0ms
+  useEffect(() => {
+    if (!lightbox) return;
+    const gallery = getModelPhotos(lightbox.model);
+    if (gallery.length <= 1) return;
+
+    const nextIdx = (lightbox.index + 1) % gallery.length;
+    const prevIdx = (lightbox.index - 1 + gallery.length) % gallery.length;
+
+    const preloadNext = new Image();
+    preloadNext.src = gallery[nextIdx];
+    const preloadPrev = new Image();
+    preloadPrev.src = gallery[prevIdx];
+  }, [lightbox]);
+
+  const resetForm = () => {
+    setName("");
+    setPhone("");
+    setSocialLink("");
+    setStyles([]);
+    setCustomStyle("");
+    setPhotos([]);
+    setUrlInput("");
+    setNotes("");
+    setEditingModel(null);
+    setFormMode("create");
+  };
+
+  const openCreateForm = () => {
+    resetForm();
+    setFormMode("create");
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openEditForm = useCallback((m: StudioModelItem) => {
+    setDetailModelId(null);
+    setEditingModel(m);
+    setFormMode("edit");
+    setName(m.name);
+    setPhone(m.phone ?? "");
+    setSocialLink(m.social_link ?? "");
+    setStyles(m.styles ?? []);
+    setCustomStyle("");
+    setPhotos(getModelPhotos(m));
+    setUrlInput("");
+    setNotes(m.notes ?? "");
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const openDuplicateForm = (m: StudioModelItem) => {
+    setDetailModelId(null);
+    setEditingModel(null);
+    setFormMode("duplicate");
+    setName(`${m.name} (Bản sao)`);
+    setPhone(m.phone ?? "");
+    setSocialLink(m.social_link ?? "");
+    setStyles(m.styles ?? []);
+    setCustomStyle("");
+    setPhotos(getModelPhotos(m));
+    setUrlInput("");
+    setNotes(m.notes ?? "");
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const toggleStyleTag = (tag: string) => {
+    setStyles((prev) =>
+      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleAddCustomStyle = () => {
+    const trimmed = customStyle.trim();
+    if (!trimmed) return;
+    if (!styles.includes(trimmed)) {
+      setStyles((prev) => [...prev, trimmed]);
+    }
+    setCustomStyle("");
+  };
+
+  const handleAddPhotoUrl = () => {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    if (!photos.includes(trimmed)) {
+      setPhotos((prev) => [...prev, trimmed]);
+    }
+    setUrlInput("");
+  };
+
+  // Nén sang WebP trước khi upload lên Supabase Storage để tối ưu tốc độ tải trang
+  const uploadFilesToStorage = async (files: File[]): Promise<string[]> => {
+    const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+    if (imageFiles.length === 0) return [];
+
+    const optimizedFiles = await compressImageFiles(imageFiles, {
+      maxDimension: 1400,
+      quality: 0.84,
+    });
+
+    const supabase = createClient();
+    const uploadedUrls: string[] = [];
+
+    for (const file of optimizedFiles) {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "webp";
+      const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from("models")
+        .upload(filePath, file, {
+          cacheControl: "31536000",
+          contentType: file.type || "image/webp",
+          upsert: false,
+        });
+
+      if (uploadErr) {
+        throw uploadErr;
+      }
+
+      const { data: pub } = supabase.storage.from("models").getPublicUrl(filePath);
+      if (pub?.publicUrl) {
+        uploadedUrls.push(pub.publicUrl);
+      }
+    }
+
+    return uploadedUrls;
+  };
+
+  const handleFormFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setIsUploading(true);
+    try {
+      const urls = await uploadFilesToStorage(files);
+      if (urls.length > 0) {
+        setPhotos((prev) => Array.from(new Set([...prev, ...urls])));
+        toast.success(vi.models.uploadSuccessToast(urls.length));
+      }
+    } catch {
+      toast.error(vi.models.uploadErrorToast);
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleQuickDetailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (!detailModel || files.length === 0) return;
+
+    setIsUploading(true);
+    try {
+      const urls = await uploadFilesToStorage(files);
+      if (urls.length > 0) {
+        const res = await appendModelPhotosAction(detailModel.id, urls);
+        if (!res.ok) {
+          toast.error(res.message);
+        } else {
+          toast.success(vi.models.uploadSuccessToast(urls.length));
+          router.refresh();
+        }
+      }
+    } catch {
+      toast.error(vi.models.uploadErrorToast);
+    } finally {
+      setIsUploading(false);
+      if (quickDetailFileRef.current) quickDetailFileRef.current.value = "";
+    }
+  };
+
+  const makeCoverPhoto = (idx: number) => {
+    if (idx <= 0 || idx >= photos.length) return;
+    setPhotos((prev) => {
+      const target = prev[idx];
+      return [target, ...prev.filter((_, i) => i !== idx)];
+    });
+  };
+
+  const movePhoto = (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= photos.length) return;
+    setPhotos((prev) => {
+      const next = [...prev];
+      const temp = next[idx];
+      next[idx] = next[targetIdx];
+      next[targetIdx] = temp;
+      return next;
+    });
+  };
+
+  const removePhoto = (idx: number) => {
+    setPhotos((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      toast.error("Vui lòng nhập tên bạn mẫu");
+      return;
+    }
+
+    startTransition(async () => {
+      const payload = {
+        name,
+        avatar_url: photos[0] ?? "",
+        gallery_urls: photos,
+        phone,
+        social_link: socialLink,
+        styles,
+        notes,
+      };
+
+      const res =
+        formMode === "edit" && editingModel
+          ? await updateModelAction(editingModel.id, payload)
+          : await createModelAction(payload);
+
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+
+      toast.success(
+        formMode === "edit" ? vi.models.updatedToast : vi.models.createdToast
+      );
+      setShowForm(false);
+      resetForm();
+      router.refresh();
+    });
+  };
+
+  const handleDelete = useCallback(
+    async (m: StudioModelItem) => {
+      const confirmed = await confirm({
+        title: vi.models.deleteTitle,
+        description: vi.models.deleteDesc(m.name),
+        confirmText: vi.models.deleteConfirmBtn,
+        variant: "destructive",
+      });
+      if (!confirmed) return;
+
+      startTransition(async () => {
+        const res = await deleteModelAction(m.id);
+        if (!res.ok) {
+          toast.error(res.message);
+        } else {
+          setDetailModelId((prev) => (prev === m.id ? null : prev));
+          setSelectedIds((prev) => prev.filter((id) => id !== m.id));
+          toast.success(vi.models.deletedToast);
+          router.refresh();
+        }
+      });
+    },
+    [confirm, router, toast]
+  );
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    const count = selectedIds.length;
+    const confirmed = await confirm({
+      title: vi.models.bulk.deleteTitle(count),
+      description: vi.models.bulk.deleteDesc(count),
+      confirmText: vi.models.bulk.deleteSelectedBtn,
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+
+    startTransition(async () => {
+      const res = await bulkDeleteModelsAction(selectedIds);
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
+        setSelectedIds([]);
+        toast.success(vi.models.bulk.deletedToast(count));
+        router.refresh();
+      }
+    });
+  };
+
+  const handleCreateStyle = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newStyleName.trim();
+    if (!trimmed) return;
+
+    startTransition(async () => {
+      const res = await createModelStyleAction(trimmed);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      setNewStyleName("");
+      toast.success(vi.models.styleManager.createdToast);
+      router.refresh();
+    });
+  };
+
+  const handleSaveEditStyle = (item: StudioModelStyleItem) => {
+    const trimmed = editingStyleName.trim();
+    if (!trimmed) return;
+    if (trimmed === item.name) {
+      setEditingStyleId(null);
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await updateModelStyleAction(item.id, item.name, trimmed);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      if (selectedStyle === item.name) {
+        setSelectedStyle(trimmed);
+      }
+      setEditingStyleId(null);
+      toast.success(vi.models.styleManager.updatedToast);
+      router.refresh();
+    });
+  };
+
+  const handleDeleteStyle = async (item: StudioModelStyleItem) => {
+    const usageCount = styleCounts[item.name] ?? 0;
+    const confirmed = await confirm({
+      title: vi.models.styleManager.deleteTitle,
+      description: vi.models.styleManager.deleteDesc(item.name, usageCount),
+      confirmText: vi.models.styleManager.deleteConfirmBtn,
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+
+    startTransition(async () => {
+      const res = await deleteModelStyleAction(item.id, item.name);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      if (selectedStyle === item.name) {
+        setSelectedStyle("all");
+      }
+      toast.success(vi.models.styleManager.deletedToast);
+      router.refresh();
+    });
+  };
+
+  const handleMoveStyleOrder = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= initialStyles.length) return;
+
+    const reordered = [...initialStyles];
+    const temp = reordered[index];
+    reordered[index] = reordered[targetIdx];
+    reordered[targetIdx] = temp;
+
+    startTransition(async () => {
+      const res = await reorderModelStylesAction(reordered.map((s) => s.id));
+      if (!res.ok) {
+        toast.error(res.message);
+      } else {
+        router.refresh();
+      }
+    });
+  };
+
+  const toggleSelectOne = useCallback((id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }, []);
+
+  const toggleSelectAllFiltered = () => {
+    const filteredIds = filteredModels.map((m) => m.id);
+    const allSelected =
+      filteredIds.length > 0 && filteredIds.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    }
+  };
+
+  const handleCopyPhone = useCallback(
+    async (model: StudioModelItem) => {
+      if (!model.phone) return;
+      try {
+        await navigator.clipboard.writeText(model.phone);
+        setCopiedPhoneId(model.id);
+        toast.success(vi.models.detail.copiedPhoneToast);
+        setTimeout(() => setCopiedPhoneId(null), 2000);
+      } catch {
+        // Ignore clipboard fallback
+      }
+    },
+    [toast]
+  );
+
+  const handleOpenLightbox = useCallback((model: StudioModelItem, index: number) => {
+    setLightbox({ model, index });
+  }, []);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  return (
+    <div className="space-y-6">
+      {tableMissing && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 sm:text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <p>{vi.models.tableMissingNotice}</p>
+        </div>
+      )}
+
+      {/* Header trang */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {vi.models.title}
+            </h1>
+            <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-bold text-[#0297DE]">
+              {vi.models.totalBadge(initialModels.length)}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            {vi.models.subtitle}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowStyleManager(true)}
+            className="h-10 rounded-xl border-border bg-white px-3.5 text-xs font-semibold text-foreground shadow-2xs hover:border-[#0297DE] hover:bg-accent hover:text-[#0297DE] sm:text-sm"
+          >
+            <SlidersHorizontal className="mr-1.5 h-4 w-4 text-[#0297DE]" />
+            {vi.models.styleManager.manageBtn}
+          </Button>
+
+          <div className="inline-flex items-center rounded-xl border border-border bg-white p-1 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "grid"
+                  ? "bg-[#0297DE] text-white"
+                  : "text-muted-foreground hover:text-[#0297DE]"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>{vi.models.viewMode.grid}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "table"
+                  ? "bg-[#0297DE] text-white"
+                  : "text-muted-foreground hover:text-[#0297DE]"
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>{vi.models.viewMode.table}</span>
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            onClick={openCreateForm}
+            className="h-10 rounded-xl bg-[#0297DE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#0297DE]/90 sm:text-sm"
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            {vi.models.addBtn}
+          </Button>
+        </div>
+      </div>
+
+      {/* Form Thêm / Sửa / Nhân bản thông tin bạn mẫu */}
+      {showForm && (
+        <Card className="rounded-2xl border-[#0297DE]/40 bg-white shadow-sm">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg font-bold text-foreground">
+                {formMode === "edit"
+                  ? vi.models.editTitle
+                  : formMode === "duplicate"
+                  ? vi.models.duplicateTitle
+                  : vi.models.addTitle}
+              </CardTitle>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForm(false);
+                  resetForm();
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </CardHeader>
+
+          <CardContent>
+            <form onSubmit={handleSave} className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="model_name">{vi.models.fields.name} *</Label>
+                  <Input
+                    id="model_name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={vi.models.fields.namePlaceholder}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="model_phone">{vi.models.fields.phone}</Label>
+                  <Input
+                    id="model_phone"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder={vi.models.fields.phonePlaceholder}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="model_social">{vi.models.fields.socialLink}</Label>
+                  <Input
+                    id="model_social"
+                    value={socialLink}
+                    onChange={(e) => setSocialLink(e.target.value)}
+                    placeholder={vi.models.fields.socialLinkPlaceholder}
+                  />
+                </div>
+              </div>
+
+              {/* Khu vực tải ảnh (tự động nén WebP) & quản lý thứ tự ảnh */}
+              <div className="space-y-2.5">
+                <Label>{vi.models.fields.photos}</Label>
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDraggingFiles(true);
+                  }}
+                  onDragLeave={() => setIsDraggingFiles(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingFiles(false);
+                    const droppedFiles = Array.from(e.dataTransfer.files ?? []);
+                    void handleFormFiles(droppedFiles);
+                  }}
+                  className={cn(
+                    "flex flex-col gap-2.5 rounded-xl border-2 border-dashed p-3 transition-colors sm:flex-row",
+                    isDraggingFiles
+                      ? "border-[#0297DE] bg-accent/60"
+                      : "border-border bg-muted/20"
+                  )}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => void handleFormFiles(Array.from(e.target.files ?? []))}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isUploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="shrink-0 border-[#0297DE]/50 bg-white text-[#0297DE] hover:bg-accent"
+                  >
+                    <Upload className="mr-1.5 h-4 w-4" />
+                    {isUploading ? vi.models.fields.uploadingText : vi.models.fields.uploadBtn}
+                  </Button>
+
+                  <div className="flex flex-1 gap-2">
+                    <Input
+                      value={urlInput}
+                      onChange={(e) => setUrlInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddPhotoUrl();
+                        }
+                      }}
+                      placeholder={vi.models.fields.imageUrlPlaceholder}
+                      className="bg-white"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddPhotoUrl}
+                      className="shrink-0 bg-white"
+                    >
+                      {vi.models.fields.addUrlBtn}
+                    </Button>
+                  </div>
+                </div>
+
+                {photos.length > 0 && (
+                  <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 md:grid-cols-6">
+                    {photos.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border bg-muted"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`${name || "Mẫu"} ${idx + 1}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+
+                        {idx === 0 ? (
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white shadow-2xs">
+                            <Star className="h-2.5 w-2.5 fill-white" />
+                            {vi.models.fields.coverBadge}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => makeCoverPhoto(idx)}
+                            className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer"
+                          >
+                            {vi.models.fields.setCoverBtn}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => removePhoto(idx)}
+                          aria-label={vi.common.delete}
+                          className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-destructive cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+
+                        {photos.length > 1 && (
+                          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between opacity-0 transition-opacity group-hover:opacity-100">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => movePhoto(idx, -1)}
+                              aria-label={vi.models.fields.moveLeftAria}
+                              className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowLeft className="h-3 w-3" />
+                            </button>
+                            <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              #{idx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={idx === photos.length - 1}
+                              onClick={() => movePhoto(idx, 1)}
+                              aria-label={vi.models.fields.moveRightAria}
+                              className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Chọn tag phong cách */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>{vi.models.fields.styles}</Label>
+                  <button
+                    type="button"
+                    onClick={() => setShowStyleManager(true)}
+                    className="text-xs font-semibold text-[#0297DE] hover:underline cursor-pointer"
+                  >
+                    + {vi.models.styleManager.manageBtn}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableStyles.map((tag) => {
+                    const active = styles.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => toggleStyleTag(tag)}
+                        className={cn(
+                          "rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                          active
+                            ? "border-[#0297DE] bg-[#0297DE] text-white"
+                            : "border-border bg-white text-muted-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
+                        )}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex max-w-sm gap-2 pt-1">
+                  <Input
+                    value={customStyle}
+                    onChange={(e) => setCustomStyle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomStyle();
+                      }
+                    }}
+                    placeholder={vi.models.fields.customStylePlaceholder}
+                    className="h-8 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAddCustomStyle}
+                    className="h-8 px-2.5"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Ghi chú */}
+              <div className="space-y-1.5">
+                <Label htmlFor="model_notes">{vi.models.fields.notes}</Label>
+                <textarea
+                  id="model_notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={vi.models.fields.notesPlaceholder}
+                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  disabled={isPending || isUploading}
+                  className="bg-[#0297DE] text-white hover:bg-[#0297DE]/90"
+                >
+                  {isPending ? vi.common.saving : vi.common.save}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setShowForm(false);
+                    resetForm();
+                  }}
+                >
+                  {vi.common.cancel}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Thanh hành động hàng loạt khi có mẫu được tick chọn */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0297DE]/40 bg-accent/70 px-4 py-2.5">
+          <span className="text-xs font-bold text-[#0297DE] sm:text-sm">
+            {vi.models.bulk.selectedCount(selectedIds.length)}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setSelectedIds([])}
+              className="h-8 bg-white text-xs"
+            >
+              {vi.models.bulk.clearSelectionBtn}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={isPending}
+              onClick={handleBulkDelete}
+              className="h-8 text-xs"
+            >
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+              {vi.models.bulk.deleteSelectedBtn}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Thanh tìm kiếm, Sắp xếp & Bộ lọc phong cách nhanh */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedStyle("all");
+              setVisibleCount(PAGE_BATCH_SIZE);
+            }}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
+              activeSelectedStyle === "all"
+                ? "border-[#0297DE] bg-[#0297DE] text-white shadow-2xs"
+                : "border-border bg-white text-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
+            )}
+          >
+            <span>{vi.models.allStyles}</span>
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
+                activeSelectedStyle === "all"
+                  ? "bg-white text-[#0297DE]"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              {styleCounts.all ?? 0}
+            </span>
+          </button>
+
+          {availableStyles.map((st) => {
+            const active = activeSelectedStyle === st;
+            const count = styleCounts[st] ?? 0;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => {
+                  setSelectedStyle(st);
+                  setVisibleCount(PAGE_BATCH_SIZE);
+                }}
+                className={cn(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer",
+                  active
+                    ? "border-[#0297DE] bg-[#0297DE] text-white shadow-2xs"
+                    : "border-border bg-white text-foreground hover:border-[#0297DE] hover:text-[#0297DE]"
+                )}
+              >
+                <span>{st}</span>
+                {count > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
+                      active
+                        ? "bg-white text-[#0297DE]"
+                        : "bg-accent text-[#0297DE]"
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setShowStyleManager(true)}
+            title={vi.models.styleManager.manageBtn}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-[#0297DE]/60 bg-white text-[#0297DE] hover:bg-accent cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortKey)}
+            className="h-10 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground shadow-2xs focus-visible:border-[#0297DE] focus-visible:outline-none sm:text-sm"
+          >
+            <option value="newest">{vi.models.sort.newest}</option>
+            <option value="updated">{vi.models.sort.updated}</option>
+            <option value="name_asc">{vi.models.sort.nameAsc}</option>
+            <option value="most_photos">{vi.models.sort.mostPhotos}</option>
+          </select>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={vi.models.searchPlaceholder}
+              className="h-10 rounded-xl border-border bg-white pl-9 pr-9 text-sm shadow-2xs"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Nội dung chính: Empty / Grid View / Table View */}
+      {filteredModels.length === 0 ? (
+        <Card className="rounded-2xl border-border bg-white">
+          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-[#0297DE]">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {initialModels.length === 0 ? vi.models.empty : vi.models.emptyFiltered}
+            </p>
+          </CardContent>
+        </Card>
+      ) : viewMode === "grid" ? (
+        <>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {visibleModels.map((model, idx) => (
+              <ModelGridCard
+                key={model.id}
+                model={model}
+                priority={idx < 4}
+                isChecked={selectedSet.has(model.id)}
+                isPending={isPending}
+                copiedPhoneId={copiedPhoneId}
+                onOpenDetail={setDetailModelId}
+                onToggleSelect={toggleSelectOne}
+                onOpenLightbox={handleOpenLightbox}
+                onOpenEdit={openEditForm}
+                onDelete={handleDelete}
+                onCopyPhone={handleCopyPhone}
+              />
+            ))}
+          </div>
+
+          {visibleCount < filteredModels.length && (
+            <div ref={loadMoreRef} className="flex justify-center pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  setVisibleCount((prev) =>
+                    Math.min(filteredModels.length, prev + PAGE_BATCH_SIZE)
+                  )
+                }
+                className="rounded-xl bg-white text-xs font-semibold text-[#0297DE] hover:bg-accent"
+              >
+                Hiển thị thêm ({filteredModels.length - visibleCount} mẫu)
+              </Button>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <th className="w-10 px-4 py-3.5">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredModels.length > 0 &&
+                        filteredModels.every((m) => selectedSet.has(m.id))
+                      }
+                      onChange={toggleSelectAllFiltered}
+                      aria-label={vi.models.table.colSelect}
+                      className="h-4 w-4 rounded border-border accent-[#0297DE] cursor-pointer"
+                    />
+                  </th>
+                  <th className="px-4 py-3.5">{vi.models.table.colModel}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colContact}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colStyles}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colPhotos}</th>
+                  <th className="px-4 py-3.5">{vi.models.table.colNotes}</th>
+                  <th className="px-4 py-3.5 text-right">{vi.models.table.colActions}</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-border">
+                {visibleModels.map((model) => {
+                  const modelPhotos = getModelPhotos(model);
+                  const cover = modelPhotos[0];
+                  const isChecked = selectedSet.has(model.id);
+
+                  return (
+                    <tr
+                      key={model.id}
+                      onClick={() => setDetailModelId(model.id)}
+                      className="cursor-pointer transition-colors hover:bg-accent/35"
+                    >
+                      <td onClick={(e) => e.stopPropagation()} className="px-4 py-3.5">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSelectOne(model.id)}
+                          aria-label={`Chọn ${model.name}`}
+                          className="h-4 w-4 rounded border-border accent-[#0297DE] cursor-pointer"
+                        />
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="h-11 w-9 shrink-0 overflow-hidden rounded-lg border border-border bg-accent/40">
+                            {cover ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={cover}
+                                alt={model.name}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-[#0297DE]/50">
+                                <ImagePlus className="h-4 w-4" />
+                              </div>
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-bold text-foreground">{model.name}</p>
+                            {model.social_link && (
+                              <a
+                                href={model.social_link}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0297DE] hover:underline"
+                              >
+                                <span>{vi.models.card.openProfile}</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 tabular-nums text-muted-foreground">
+                        {model.phone || "—"}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        {model.styles.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {model.styles.map((st) => (
+                              <Badge
+                                key={st}
+                                variant="outline"
+                                className="border-[#0297DE]/30 bg-accent/60 text-[11px] font-semibold text-[#0297DE]"
+                              >
+                                {st}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 font-semibold tabular-nums text-foreground">
+                        {vi.models.card.photoCount(modelPhotos.length)}
+                      </td>
+
+                      <td className="max-w-xs truncate px-4 py-3.5 text-xs text-muted-foreground">
+                        {model.notes || "—"}
+                      </td>
+
+                      <td
+                        onClick={(e) => e.stopPropagation()}
+                        className="px-4 py-3.5 text-right"
+                      >
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            onClick={() => setDetailModelId(model.id)}
+                            title={vi.models.card.viewDetail}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            onClick={() => openEditForm(model)}
+                            title={vi.common.edit}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            onClick={() => openDuplicateForm(model)}
+                            title={vi.models.detail.duplicateBtn}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            disabled={isPending}
+                            className="h-8 w-8 hover:bg-destructive/10"
+                            onClick={() => handleDelete(model)}
+                            title={vi.common.delete}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL QUẢN LÝ CRUD DANH MỤC PHONG CÁCH / CONCEPT */}
+      {showStyleManager && (
+        <div
+          onClick={() => {
+            setShowStyleManager(false);
+            setEditingStyleId(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between border-b border-border px-5 py-4">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  {vi.models.styleManager.modalTitle}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {vi.models.styleManager.modalSubtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowStyleManager(false);
+                  setEditingStyleId(null);
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {stylesTableMissing && (
+              <div className="mx-5 mt-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <p>{vi.models.styleManager.tableMissingNotice}</p>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleCreateStyle}
+              className="flex items-center gap-2 border-b border-border bg-muted/20 px-5 py-3.5"
+            >
+              <Input
+                value={newStyleName}
+                onChange={(e) => setNewStyleName(e.target.value)}
+                placeholder={vi.models.styleManager.newPlaceholder}
+                disabled={isPending || stylesTableMissing}
+                className="h-9 bg-white text-sm"
+              />
+              <Button
+                type="submit"
+                disabled={isPending || stylesTableMissing || !newStyleName.trim()}
+                className="h-9 shrink-0 bg-[#0297DE] px-4 text-xs font-semibold text-white hover:bg-[#0297DE]/90"
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                {vi.models.styleManager.addBtn}
+              </Button>
+            </form>
+
+            <div className="flex-1 divide-y divide-border overflow-y-auto px-5 py-2">
+              {initialStyles.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">
+                  {vi.models.styleManager.empty}
+                </p>
+              ) : (
+                initialStyles.map((item, idx) => {
+                  const isEditingThis = editingStyleId === item.id;
+                  const usageCount = styleCounts[item.name] ?? 0;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 py-2.5"
+                    >
+                      {isEditingThis ? (
+                        <div className="flex flex-1 items-center gap-2">
+                          <Input
+                            value={editingStyleName}
+                            onChange={(e) => setEditingStyleName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleSaveEditStyle(item);
+                              } else if (e.key === "Escape") {
+                                setEditingStyleId(null);
+                              }
+                            }}
+                            autoFocus
+                            className="h-8 text-sm"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isPending || !editingStyleName.trim()}
+                            onClick={() => handleSaveEditStyle(item)}
+                            className="h-8 bg-[#0297DE] px-3 text-xs text-white hover:bg-[#0297DE]/90"
+                          >
+                            {vi.common.save}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditingStyleId(null)}
+                            className="h-8 px-2.5 text-xs"
+                          >
+                            {vi.common.cancel}
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                disabled={isPending || stylesTableMissing || idx === 0}
+                                onClick={() => handleMoveStyleOrder(idx, -1)}
+                                aria-label={vi.models.styleManager.moveUpAria}
+                                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-[#0297DE] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  isPending ||
+                                  stylesTableMissing ||
+                                  idx === initialStyles.length - 1
+                                }
+                                onClick={() => handleMoveStyleOrder(idx, 1)}
+                                aria-label={vi.models.styleManager.moveDownAria}
+                                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-[#0297DE] disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+
+                            <span className="truncate text-sm font-semibold text-foreground">
+                              {item.name}
+                            </span>
+
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 border-[#0297DE]/30 bg-accent/50 text-[11px] font-semibold text-[#0297DE]"
+                            >
+                              {vi.models.styleManager.modelUsageCount(usageCount)}
+                            </Badge>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              disabled={isPending || stylesTableMissing}
+                              onClick={() => {
+                                setEditingStyleId(item.id);
+                                setEditingStyleName(item.name);
+                              }}
+                              aria-label={vi.common.edit}
+                              className="h-8 w-8 hover:bg-accent hover:text-[#0297DE]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              disabled={isPending || stylesTableMissing}
+                              onClick={() => void handleDeleteStyle(item)}
+                              aria-label={vi.common.delete}
+                              className="h-8 w-8 hover:bg-destructive/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL XEM HỒ SƠ CHI TIẾT BẠN MẪU */}
+      {detailModel && (() => {
+        const gallery = getModelPhotos(detailModel);
+        return (
+          <div
+            onClick={() => setDetailModelId(null)}
+            className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-border px-5 py-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#0297DE]">
+                    {vi.models.detail.title}
+                  </p>
+                  <h2 className="text-xl font-bold text-foreground">{detailModel.name}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailModelId(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {vi.models.detail.contactHeading}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                        <Phone className="h-4 w-4 text-[#0297DE]" />
+                        {detailModel.phone || vi.models.detail.noPhone}
+                      </span>
+                      {detailModel.phone && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleCopyPhone(detailModel)}
+                          className="h-7 bg-white px-2.5 text-xs"
+                        >
+                          {copiedPhoneId === detailModel.id ? (
+                            <Check className="mr-1 h-3 w-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="mr-1 h-3 w-3" />
+                          )}
+                          {vi.models.detail.copyPhoneBtn}
+                        </Button>
+                      )}
+                    </div>
+
+                    <div>
+                      {detailModel.social_link ? (
+                        <a
+                          href={detailModel.social_link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0297DE] hover:underline"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>{vi.models.detail.openProfile}</span>
+                        </a>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {vi.models.detail.noLink}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        {vi.models.detail.createdAtLabel} {formatDateVN(detailModel.created_at)}
+                      </span>
+                      <span>
+                        {vi.models.detail.updatedAtLabel} {formatDateVN(detailModel.updated_at)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {vi.models.detail.stylesHeading}
+                    </p>
+                    {detailModel.styles.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {detailModel.styles.map((st) => (
+                          <Badge
+                            key={st}
+                            className="bg-[#0297DE] text-xs font-semibold text-white"
+                          >
+                            {st}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">{vi.models.detail.noStyles}</p>
+                    )}
+
+                    <div className="pt-2">
+                      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        {vi.models.detail.notesHeading}
+                      </p>
+                      <p className="whitespace-pre-line text-xs leading-relaxed text-foreground">
+                        {detailModel.notes || vi.models.detail.noNotes}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {vi.models.detail.galleryHeading(gallery.length)}
+                    </p>
+                    <div>
+                      <input
+                        ref={quickDetailFileRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => void handleQuickDetailUpload(e)}
+                        className="hidden"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isUploading}
+                        onClick={() => quickDetailFileRef.current?.click()}
+                        className="h-8 border-[#0297DE]/40 text-xs font-semibold text-[#0297DE] hover:bg-accent"
+                      >
+                        <Upload className="mr-1.5 h-3.5 w-3.5" />
+                        {isUploading
+                          ? vi.models.fields.uploadingText
+                          : vi.models.detail.quickAddPhotoBtn}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {gallery.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {gallery.map((url, idx) => (
+                        <button
+                          key={`${url}-${idx}`}
+                          type="button"
+                          onClick={() => setLightbox({ model: detailModel, index: idx })}
+                          className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border bg-muted cursor-zoom-in"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt={`${detailModel.name} ${idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          />
+                          {idx === 0 && (
+                            <span className="absolute left-1.5 top-1.5 rounded bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {vi.models.fields.coverBadge}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+                      Chưa có ảnh nào trong bộ sưu tập của bạn mẫu này.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-5 py-3.5">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => void handleDelete(detailModel)}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  {vi.models.detail.deleteBtn}
+                </Button>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openDuplicateForm(detailModel)}
+                    className="bg-white"
+                  >
+                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    {vi.models.detail.duplicateBtn}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openEditForm(detailModel)}
+                    className="bg-[#0297DE] text-white hover:bg-[#0297DE]/90"
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    {vi.models.detail.editBtn}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* LIGHTBOX XEM PHÓNG TO ẢNH (CÓ PRELOAD ẢNH TRƯỚC/SAU) */}
+      {lightbox && (() => {
+        const gallery = getModelPhotos(lightbox.model);
+        const currentUrl = gallery[lightbox.index] ?? gallery[0];
+        if (!currentUrl) return null;
+
+        return (
+          <div
+            onClick={() => setLightbox(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[90vh] max-w-3xl flex-col items-center overflow-hidden rounded-2xl bg-white p-3 shadow-2xl"
+            >
+              <div className="mb-2 flex w-full items-center justify-between px-1">
+                <div>
+                  <p className="text-sm font-bold text-foreground">{lightbox.model.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Ảnh {lightbox.index + 1} / {gallery.length}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightbox(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-[#0297DE] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="relative flex max-h-[75vh] items-center justify-center overflow-hidden rounded-xl bg-black/5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={currentUrl}
+                  alt={lightbox.model.name}
+                  decoding="async"
+                  className="max-h-[75vh] w-auto object-contain"
+                />
+
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightbox({
+                          model: lightbox.model,
+                          index: (lightbox.index - 1 + gallery.length) % gallery.length,
+                        })
+                      }
+                      className="absolute left-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md hover:bg-white cursor-pointer"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightbox({
+                          model: lightbox.model,
+                          index: (lightbox.index + 1) % gallery.length,
+                        })
+                      }
+                      className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md hover:bg-white cursor-pointer"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+

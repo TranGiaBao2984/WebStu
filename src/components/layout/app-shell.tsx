@@ -311,6 +311,8 @@ export function AppShell({
                 type="submit"
                 size="icon"
                 variant="ghost"
+                aria-label={vi.common.logout}
+                title={vi.common.logout}
                 className="h-8 w-8 text-muted-foreground hover:bg-accent hover:text-[#0297DE]"
               >
                 <LogOut className="h-4 w-4" />

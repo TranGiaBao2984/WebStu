@@ -121,7 +121,7 @@ export function DashboardClient({
                 </div>
               </div>
 
-              {/* 3 chỉ số tài chính ngăn bằng đường kẻ mảnh, không đóng hộp lồng nhau */}
+              {/* 3 chỉ số tài chính ngăn bằng đường kẻ mảnh */}
               <div className="mt-5 grid grid-cols-3 divide-x divide-white/20 border-t border-white/20 pt-4">
                 <div className="pr-3">
                   <p className="text-[11px] font-medium text-white/80">
@@ -158,7 +158,7 @@ export function DashboardClient({
             </div>
           </Link>
 
-          {/* 2 Chỉ số trong ngày: Nền phẳng tinh gọn, không ALL-CAPS, không footer thừa */}
+          {/* 2 Chỉ số trong ngày */}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <Link
               href="/bookings/schedule"
@@ -207,7 +207,7 @@ export function DashboardClient({
             </Link>
           </div>
 
-          {/* Ca chụp hôm nay & sắp tới: Danh sách phẳng phân tách bằng đường kẻ mảnh */}
+          {/* Ca chụp hôm nay & sắp tới */}
           <Card className="rounded-xl border-border bg-white">
             <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-5 py-3.5 sm:px-6">
               <CardTitle className="flex items-center gap-2 text-sm font-bold text-foreground sm:text-base">
@@ -255,7 +255,6 @@ export function DashboardClient({
                         )}
                       >
                         <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
-                          {/* Cột giờ chụp cố định độ rộng */}
                           <div className="flex shrink-0 items-center gap-2 sm:w-32 sm:flex-col sm:items-start sm:gap-0.5">
                             <span className="text-xs font-bold tabular-nums text-[#0297DE] sm:text-sm">
                               {formatTimeVN(s.startIso)} – {formatTimeVN(s.endIso)}
@@ -272,7 +271,6 @@ export function DashboardClient({
                             </div>
                           </div>
 
-                          {/* Thông tin buổi chụp */}
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-2">
                               <p className="truncate text-sm font-semibold text-foreground group-hover:text-[#0297DE]">
@@ -303,7 +301,7 @@ export function DashboardClient({
             </CardContent>
           </Card>
 
-          {/* Hạn giao ảnh & Hậu kỳ: Danh sách phẳng phân tách bằng đường kẻ mảnh */}
+          {/* Hạn giao ảnh & Hậu kỳ */}
           <Card className="rounded-xl border-border bg-white">
             <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-5 py-3.5 sm:px-6">
               <CardTitle className="flex items-center gap-2 text-sm font-bold text-foreground sm:text-base">
@@ -552,7 +550,7 @@ export function DashboardClient({
             </CardContent>
           </Card>
 
-          {/* Cần lưu ý (Cảnh báo hổ phách rõ nét) hoặc Trạng thái ổn định (Nền tĩnh tiết chế) */}
+          {/* Cần lưu ý hoặc Trạng thái ổn định */}
           {actionItems.length > 0 ? (
             <div className="rounded-xl border border-amber-300/80 bg-amber-50/70 p-4 sm:p-5">
               <div className="mb-3 flex items-center gap-2 text-xs font-bold text-amber-900 sm:text-sm">

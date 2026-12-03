@@ -23,8 +23,8 @@ const TOTAL_HOURS = END_HOUR - START_HOUR;
 const TOTAL_SLOTS = TOTAL_HOURS * 2; // 30 phút mỗi slot
 const SLOT_HEIGHT_PX = 48; // 96px / giờ – ô bấm to, thoáng, chia hết cho 8
 const HOUR_HEIGHT_PX = SLOT_HEIGHT_PX * 2;
-const TOP_PAD_PX = 0; // Đường 06:00 nằm sát ngay dưới hàng tiêu đề (nhãn 06:00 được xử lý riêng ở trục giờ)
-const BOTTOM_PAD_PX = 12; // Đệm dưới chỉ vừa đủ cho nửa nhãn 22:00 (nhãn cao 20px)
+const TOP_PAD_PX = 0; // Đường 06:00 nằm sát ngay dưới hàng tiêu đề
+const BOTTOM_PAD_PX = 12; // Đệm dưới chỉ vừa đủ cho nửa nhãn 22:00
 const EVENT_GAP_PX = 4; // Khoảng hở đều 4 phía giữa ca chụp / vùng kéo chọn và đường kẻ
 const GRID_HEIGHT_PX = TOTAL_SLOTS * SLOT_HEIGHT_PX;
 const CONTAINER_HEIGHT_PX = TOP_PAD_PX + GRID_HEIGHT_PX + BOTTOM_PAD_PX;
@@ -250,8 +250,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
         const isFirst = idx === 0;
         return (
           <div key={hour}>
-            {/* Vạch xanh đè lên viền phải của trục để nối liền với đường kẻ trong lưới.
-                Riêng 06:00 vạch nằm hẳn bên dưới hàng tiêu đề (không lùi lên 1px). */}
+            {/* Vạch xanh đè lên viền phải của trục để nối liền với đường kẻ trong lưới */}
             <span
               style={{ top: `${isFirst ? y : y - 1}px` }}
               className="absolute -right-px h-[2px] w-3 bg-[#0297DE]"
@@ -259,7 +258,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
             {/* Nhãn căn giữa đúng vạch; riêng 06:00 đặt ngay dưới vạch để không bị tiêu đề che */}
             <span
               style={{ top: `${isFirst ? y + 12 : y}px` }}
-              className="absolute right-5 flex h-5 -translate-y-1/2 items-center font-mono text-xs font-semibold leading-none text-slate-600 tabular-nums"
+              className="absolute right-5 flex h-5 -translate-y-1/2 items-center font-mono text-xs font-semibold leading-none tabular-nums text-muted-foreground"
             >
               {String(hour).padStart(2, "0")}:00
             </span>
@@ -271,7 +270,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
   const renderGridSlots = () => (
     <>
-      {/* Ô bấm 30 phút – không có viền, chỉ để hover & nhận click */}
+      {/* Ô bấm 30 phút */}
       {Array.from({ length: TOTAL_SLOTS }).map((_, slotIdx) => (
         <div
           key={`slot-${slotIdx}`}
@@ -283,8 +282,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
         />
       ))}
 
-      {/* Đường kẻ ngang: vẽ riêng, đúng tâm mốc giờ. Giờ chẵn = đậm #0297DE, nửa giờ = mảnh nhạt.
-          -right-px để đường kẻ đè qua viền dọc, không bị đứt ở ranh giới cột. */}
+      {/* Đường kẻ ngang: giờ chẵn = đậm #0297DE, nửa giờ = mảnh theo màu border */}
       {Array.from({ length: TOTAL_SLOTS + 1 }).map((_, lineIdx) => {
         const isFullHour = lineIdx % 2 === 0;
         const y = TOP_PAD_PX + lineIdx * SLOT_HEIGHT_PX;
@@ -294,7 +292,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
             style={{ top: `${isFullHour && lineIdx !== 0 ? y - 1 : y}px` }}
             className={cn(
               "pointer-events-none absolute -right-px left-0 z-[1]",
-              isFullHour ? "h-[2px] bg-[#0297DE]" : "h-px bg-slate-200"
+              isFullHour ? "h-[2px] bg-[#0297DE]" : "h-px bg-border"
             )}
           />
         );
@@ -352,7 +350,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           onPointerDown={(e) => e.stopPropagation()}
           style={{ top: `${topPx}px`, height: `${heightPx}px` }}
           className={cn(
-            "absolute inset-x-1 z-10 overflow-hidden rounded-xl border px-2.5 py-1 text-xs shadow-2xs transition-all hover:z-20 hover:shadow-md",
+            "absolute inset-x-1 z-10 overflow-hidden rounded-xl border px-2.5 py-1 text-xs shadow-2xs transition-colors hover:z-20",
             hasConflict
               ? "border-amber-400 bg-amber-50 text-amber-950 hover:border-amber-500"
               : "border-[#0297DE]/35 bg-[#e6f5fd] text-foreground hover:border-[#0297DE] hover:bg-[#d8effc]"
@@ -477,7 +475,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                 type="button"
                 onClick={() => setMode(tab.key)}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer sm:text-sm",
+                  "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:text-sm",
                   active
                     ? "bg-[#0297DE] text-white shadow-2xs"
                     : "text-muted-foreground hover:text-[#0297DE]"
@@ -508,7 +506,7 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
           <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-4 py-4 sm:px-6">
             <div className="flex items-center gap-3.5">
               <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-accent text-[#0297DE]">
-                <span className="text-[10px] font-bold uppercase tracking-wider">
+                <span className="text-[11px] font-bold">
                   {activeDayMeta.shortWeekday}
                 </span>
                 <span className="text-lg font-extrabold leading-none tabular-nums">
@@ -556,7 +554,6 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
 
                 {activeDaySessions.length === 0 && !dragSelection && (
                   <div
-                    // Đặt giữa ô 08:30–09:00 (nằm sẵn trong vùng nhìn thấy, không bị đường kẻ cắt ngang)
                     style={{ top: `${TOP_PAD_PX + SLOT_HEIGHT_PX * 5.5}px` }}
                     className="pointer-events-none absolute inset-x-0 z-[2] -translate-y-1/2 text-center text-xs text-muted-foreground sm:text-sm"
                   >
@@ -575,11 +572,9 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
       {/* CHẾ ĐỘ TUẦN */}
       {mode === "week" && (
         <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xs">
-          {/* MỘT khung cuộn duy nhất cho cả tiêu đề lẫn lưới giờ:
-              thanh cuộn dọc chiếm chỗ như nhau ở cả hai nên các cột luôn thẳng hàng tuyệt đối. */}
           <div className="max-h-[70vh] overflow-auto [scrollbar-gutter:stable]">
             <div className="min-w-[860px]">
-              {/* Hàng tiêu đề 7 ngày – dính ở đầu khung khi cuộn dọc */}
+              {/* Hàng tiêu đề 7 ngày */}
               <div className="sticky top-0 z-30 grid grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-border bg-white">
                 <div className="sticky left-0 z-10 border-r border-border bg-white" />
                 {weekDays.map((day, idx) => (
@@ -610,11 +605,10 @@ export function ScheduleClient({ sessions }: { sessions: ScheduleSessionItem[] }
                 ))}
               </div>
 
-              {/* Lưới giờ 7 cột – dùng đúng cùng grid template với hàng tiêu đề */}
+              {/* Lưới giờ 7 cột */}
               <div className="grid grid-cols-[72px_repeat(7,minmax(0,1fr))]">
                 {renderHourAxis()}
 
-                {/* 7 cột ngày */}
                 {weekDays.map((day) => {
                   const daySessions = sessionsByDay.get(day.dateKey) ?? [];
                   return (
