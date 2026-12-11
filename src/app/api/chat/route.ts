@@ -62,6 +62,29 @@ function shiftDate(ymd: string, deltaDays: number): string {
   return getDateKeyHCM(d);
 }
 
+function extractKeywordAfter(text: string, markers: string[]): string {
+  const lower = text.toLowerCase();
+  for (const marker of markers) {
+    const idx = lower.indexOf(marker);
+    if (idx !== -1) {
+      const tail = text
+        .slice(idx + marker.length)
+        .replace(/[?.!,;:]+$/g, "")
+        .trim();
+      if (
+        tail &&
+        tail.length <= 40 &&
+        !["gần đây", "mới nhất", "giúp tôi", "hôm nay"].includes(
+          tail.toLowerCase()
+        )
+      ) {
+        return tail;
+      }
+    }
+  }
+  return "";
+}
+
 function detectStudioIntent(userPrompt: string, todayIso: string): DetectedIntent | null {
   const lower = userPrompt.toLowerCase();
 
@@ -110,16 +133,17 @@ function detectStudioIntent(userPrompt: string, todayIso: string): DetectedInten
 
   // 2. Tiến độ chọn ảnh album
   if (lower.includes("album") || lower.includes("chọn ảnh") || lower.includes("retouch")) {
+    const query = extractKeywordAfter(userPrompt, ["album"]);
     return {
       toolName: "check_album_selection_status",
-      args: { query: "" },
+      args: { query },
       formatFallback: (res) => {
         const albums = Array.isArray(res.albums)
           ? (res.albums as Array<Record<string, unknown>>)
           : [];
 
         if (albums.length === 0) {
-          return "Hiện chưa có album nào trong hệ thống.";
+          return "Hiện chưa có album nào phù hợp trong hệ thống.";
         }
         return albums
           .map((a) => {
@@ -140,7 +164,16 @@ function detectStudioIntent(userPrompt: string, todayIso: string): DetectedInten
     /#[a-z0-9]+/i.test(userPrompt)
   ) {
     const codeMatch = userPrompt.match(/#[a-z0-9]+/i);
-    const query = codeMatch ? codeMatch[0] : "";
+    const query = codeMatch
+      ? codeMatch[0]
+      : extractKeywordAfter(userPrompt, [
+          "khách hàng",
+          "khách",
+          "booking của",
+          "booking",
+          "đơn của",
+          "đơn",
+        ]);
 
     return {
       toolName: "lookup_booking_status",
@@ -210,7 +243,6 @@ function resolveIntentWithHistory(
   const direct = detectStudioIntent(latest, todayIso);
   if (direct) return direct;
 
-  // Quét ngược tối đa 5 tin nhắn gần nhất để kế thừa chủ đề gốc ngay cả khi hỏi nối tiếp nhiều lần
   if (latest.length <= 70 && userMessages.length >= 2) {
     const startIdx = Math.max(0, userMessages.length - 6);
     for (let i = userMessages.length - 2; i >= startIdx; i--) {
@@ -273,17 +305,13 @@ async function callGeminiOnce(
 }
 
 export async function POST(req: Request) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: "Chưa cấu hình biến môi trường GEMINI_API_KEY trên máy chủ." },
-      { status: 500 }
-    );
-  }
-
-  let body: { prompt?: string; messages?: IncomingMessage[] };
+  let body: { prompt?: string; messages?: IncomingMessage[]; directOnly?: boolean };
   try {
-    body = (await req.json()) as { prompt?: string; messages?: IncomingMessage[] };
+    body = (await req.json()) as {
+      prompt?: string;
+      messages?: IncomingMessage[];
+      directOnly?: boolean;
+    };
   } catch {
     return NextResponse.json({ error: "Dữ liệu gửi lên không hợp lệ." }, { status: 400 });
   }
@@ -314,13 +342,43 @@ export async function POST(req: Request) {
   }
 
   const todayIso = getDateKeyHCM();
+  const detected = userTexts.length > 0 ? resolveIntentWithHistory(userTexts, todayIso) : null;
+
+  // Chế độ "Chỉ tra cứu trực tiếp" (0 tốn lượt AI, không cần GEMINI_API_KEY)
+  if (body.directOnly) {
+    if (!detected) {
+      return NextResponse.json({
+        reply:
+          "Chế độ tra cứu trực tiếp (0 lượt AI) hỗ trợ 4 nhóm câu hỏi:\n• Lịch chụp: \"Lịch trống hôm nay\" hoặc \"Lịch ngày 2026-12-20\"\n• Doanh thu & công nợ: \"Doanh thu tháng này\" hoặc \"Doanh thu 2026-11\"\n• Booking: \"Booking #A1B2C3\" hoặc \"Booking khách Minh Anh\"\n• Album: \"Tiến độ chọn ảnh album\"",
+        routedVia: "Tra cứu trực tiếp (0 lượt AI)",
+        toolsUsed: [],
+      });
+    }
+
+    const toolResult = await executeStudioTool(detected.toolName, detected.args);
+    const toolLabel = TOOL_DISPLAY_LABELS[detected.toolName] ?? detected.toolName;
+
+    return NextResponse.json({
+      reply: detected.formatFallback(toolResult),
+      routedVia: "Tra cứu trực tiếp (0 lượt AI)",
+      toolsUsed: [toolLabel],
+    });
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "Chưa cấu hình biến môi trường GEMINI_API_KEY trên máy chủ." },
+      { status: 500 }
+    );
+  }
+
   const baseSystemText = [
     "Bạn là Trợ lý AI vận hành nội bộ của studio nhiếp ảnh Framevis.",
     `Hôm nay là ngày ${todayIso} (múi giờ Việt Nam GMT+7).`,
     "Trả lời bằng tiếng Việt ngắn gọn, súc tích, định dạng tiền tệ VNĐ dễ đọc và tuyệt đối bám sát số liệu hệ thống cung cấp.",
   ].join(" ");
 
-  const detected = userTexts.length > 0 ? resolveIntentWithHistory(userTexts, todayIso) : null;
   if (detected) {
     const toolResult = await executeStudioTool(detected.toolName, detected.args);
     const toolLabel = TOOL_DISPLAY_LABELS[detected.toolName] ?? detected.toolName;
@@ -378,7 +436,6 @@ export async function POST(req: Request) {
     });
   }
 
-  // Luồng Tool Calling đa năng cho các câu hỏi tự do
   const toolsUsed = new Set<string>();
   let activeModel = FAST_MODELS[0];
 
@@ -408,7 +465,7 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             error:
-              "API Key Gemini đã hết 20 lượt miễn phí trong ngày (429). Bạn vẫn có thể hỏi trực tiếp về lịch chụp, booking, album hoặc doanh thu/công nợ để hệ thống trả dữ liệu ngay, hoặc thay GEMINI_API_KEY mới trên Google AI Studio.",
+              "API Key Gemini đã hết 20 lượt miễn phí trong ngày (429). Hãy bật chế độ \"Tra cứu trực tiếp (0 lượt AI)\" ở thanh công cụ phía trên để xem số liệu ngay mà không tốn quota.",
           },
           { status: 429 }
         );

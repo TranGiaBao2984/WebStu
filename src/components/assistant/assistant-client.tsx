@@ -15,6 +15,7 @@ import {
   Trash2,
   MessageSquare,
   Plus,
+  Database,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -151,6 +152,7 @@ export function AssistantClient() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [directOnly, setDirectOnly] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollBottomRef = useRef<HTMLDivElement | null>(null);
@@ -255,6 +257,7 @@ export function AssistantClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          directOnly,
           messages: nextHistory.map((m) => ({
             role: m.role,
             content: m.content,
@@ -263,7 +266,7 @@ export function AssistantClient() {
       });
 
       const data = await res.json();
-        const replyId = nextUniqueId("a");
+      const replyId = nextUniqueId("a");
 
       const assistantMsg: ChatMessage = !res.ok
         ? {
@@ -292,7 +295,7 @@ export function AssistantClient() {
         )
       );
     } catch {
-        const errorMsg: ChatMessage = {
+      const errorMsg: ChatMessage = {
         id: nextUniqueId("e"),
         role: "assistant",
         content: "Không thể kết nối tới máy chủ.",
@@ -344,11 +347,31 @@ export function AssistantClient() {
               </Badge>
             </div>
             <CardDescription>
-              AI tự động gọi hàm backend để kiểm tra lịch trống, tra cứu booking, doanh thu, công nợ và tiến độ chọn ảnh. Lịch sử được lưu tự động trên trình duyệt.
+              {directOnly
+                ? "Đang bật chế độ tra cứu trực tiếp từ cơ sở dữ liệu: phản hồi tức thì và không trừ lượt gọi Gemini."
+                : "AI tự động gọi hàm backend để kiểm tra lịch trống, tra cứu booking, doanh thu, công nợ và tiến độ chọn ảnh."}
             </CardDescription>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant={directOnly ? "default" : "outline"}
+              size="sm"
+              className={cn(
+                "h-9 shrink-0 rounded-xl text-xs font-semibold",
+                directOnly && "bg-[#0297DE] text-white hover:bg-[#0297DE]/90"
+              )}
+              onClick={() => setDirectOnly((v) => !v)}
+              disabled={loading}
+              title="Bật để lấy số liệu trực tiếp từ database mà không tốn quota Gemini"
+            >
+              <Database className="mr-1.5 h-3.5 w-3.5" />
+              {directOnly
+                ? "Đang tra cứu trực tiếp (0 lượt AI)"
+                : "Chỉ tra cứu trực tiếp (0 lượt AI)"}
+            </Button>
+
             {sessions.length > 0 && (
               <Button
                 type="button"
@@ -552,7 +575,9 @@ export function AssistantClient() {
                     <Bot className="h-4 w-4 animate-pulse text-[#0297DE]" />
                   </div>
                   <div className="rounded-2xl border border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
-                    AI đang kiểm tra công cụ và tổng hợp dữ liệu...
+                    {directOnly
+                      ? "Đang truy xuất trực tiếp dữ liệu từ hệ thống..."
+                      : "AI đang kiểm tra công cụ và tổng hợp dữ liệu..."}
                   </div>
                 </div>
               )}
