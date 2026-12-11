@@ -42,7 +42,21 @@ interface DetectedIntent {
   formatFallback: (res: Record<string, unknown>) => string;
 }
 
-const FAST_MODELS = ["gemini-3.8-flash-lite", "gemini-3.8-flash"];
+const FAST_MODELS = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
+
+function shiftMonth(ym: string, delta: number): string {
+  const [yStr, mStr] = ym.split("-");
+  const totalMonths = Number(yStr) * 12 + (Number(mStr) - 1) + delta;
+  const newYear = Math.floor(totalMonths / 12);
+  const newMonth = (totalMonths % 12) + 1;
+  return `${newYear}-${String(newMonth).padStart(2, "0")}`;
+}
+
+function shiftDate(ymd: string, deltaDays: number): string {
+  const d = new Date(`${ymd}T12:00:00+07:00`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return getDateKeyHCM(d);
+}
 
 function detectStudioIntent(userPrompt: string, todayIso: string): DetectedIntent | null {
   const lower = userPrompt.toLowerCase();
@@ -56,7 +70,10 @@ function detectStudioIntent(userPrompt: string, todayIso: string): DetectedInten
     lower.includes("tài chính")
   ) {
     const monthMatch = userPrompt.match(/\d{4}-(0[1-9]|1[0-2])/);
-    const targetMonth = monthMatch ? monthMatch[0] : todayIso.slice(0, 7);
+    let targetMonth = monthMatch ? monthMatch[0] : todayIso.slice(0, 7);
+    if (!monthMatch && lower.includes("tháng trước")) {
+      targetMonth = shiftMonth(targetMonth, -1);
+    }
 
     return {
       toolName: "get_monthly_revenue_and_debt",
@@ -150,7 +167,11 @@ function detectStudioIntent(userPrompt: string, todayIso: string): DetectedInten
     /\d{4}-\d{2}-\d{2}/.test(userPrompt)
   ) {
     const dateMatch = userPrompt.match(/\d{4}-\d{2}-\d{2}/);
-    const targetDate = dateMatch ? dateMatch[0] : todayIso;
+    let targetDate = dateMatch ? dateMatch[0] : todayIso;
+    if (!dateMatch) {
+      if (lower.includes("ngày mai")) targetDate = shiftDate(todayIso, 1);
+      else if (lower.includes("hôm qua")) targetDate = shiftDate(todayIso, -1);
+    }
 
     return {
       toolName: "check_available_schedule",
@@ -177,6 +198,24 @@ function detectStudioIntent(userPrompt: string, todayIso: string): DetectedInten
   return null;
 }
 
+function resolveIntentWithHistory(
+  userMessages: string[],
+  todayIso: string
+): DetectedIntent | null {
+  const latest = userMessages[userMessages.length - 1] ?? "";
+  const direct = detectStudioIntent(latest, todayIso);
+  if (direct) return direct;
+
+  // Nếu câu hỏi ngắn mang tính nối tiếp ("vậy còn bây giờ", "còn tháng trước?", "ngày mai thì sao?"), kế thừa ngữ cảnh từ câu trước
+  if (latest.length <= 60 && userMessages.length >= 2) {
+    const previousUserPrompt = userMessages[userMessages.length - 2];
+    const inherited = detectStudioIntent(`${previousUserPrompt} ${latest}`, todayIso);
+    if (inherited) return inherited;
+  }
+
+  return null;
+}
+
 async function callGeminiOnce(
   apiKey: string,
   payload: Record<string, unknown>,
@@ -184,10 +223,12 @@ async function callGeminiOnce(
 ): Promise<{
   ok: boolean;
   model: string;
+  status: number;
   data?: GeminiApiResponse;
   error?: string;
 }> {
   let lastError = "";
+  let lastStatus = 502;
 
   for (const modelName of FAST_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
@@ -201,15 +242,17 @@ async function callGeminiOnce(
 
       const data = (await res.json()) as GeminiApiResponse;
       if (res.ok) {
-        return { ok: true, model: modelName, data };
+        return { ok: true, model: modelName, status: res.status, data };
       }
+      lastStatus = res.status;
       lastError = `${modelName} (${res.status}): ${data.error?.message || res.statusText}`;
     } catch (err) {
+      lastStatus = 504;
       lastError = `${modelName}: ${err instanceof Error ? err.message : "Timeout"}`;
     }
   }
 
-  return { ok: false, model: FAST_MODELS[0], error: lastError };
+  return { ok: false, model: FAST_MODELS[0], status: lastStatus, error: lastError };
 }
 
 export async function POST(req: Request) {
@@ -229,24 +272,23 @@ export async function POST(req: Request) {
   }
 
   const contents: GeminiContent[] = [];
-  let latestUserText = "";
+  const userTexts: string[] = [];
 
   if (Array.isArray(body.messages) && body.messages.length > 0) {
-    // Chỉ gửi tối đa 8 tin nhắn gần nhất để giảm dung lượng token và tăng tốc độ phản hồi
     const recentMessages = body.messages.slice(-8);
     for (const msg of recentMessages) {
       if (!msg.content?.trim()) continue;
-      if (msg.role === "user") latestUserText = msg.content.trim();
+      if (msg.role === "user") userTexts.push(msg.content.trim());
       contents.push({
         role: msg.role === "assistant" ? "model" : "user",
         parts: [{ text: msg.content.trim() }],
       });
     }
   } else if (typeof body.prompt === "string" && body.prompt.trim()) {
-    latestUserText = body.prompt.trim();
+    userTexts.push(body.prompt.trim());
     contents.push({
       role: "user",
-      parts: [{ text: latestUserText }],
+      parts: [{ text: body.prompt.trim() }],
     });
   }
 
@@ -261,8 +303,7 @@ export async function POST(req: Request) {
     "Trả lời bằng tiếng Việt ngắn gọn, súc tích, định dạng tiền tệ VNĐ dễ đọc và tuyệt đối bám sát số liệu hệ thống cung cấp.",
   ].join(" ");
 
-  // Fast-path: Truy vấn trực tiếp DB trước, sau đó chỉ gọi AI 1 lần để tổng hợp (giảm 50% độ trễ)
-  const detected = latestUserText ? detectStudioIntent(latestUserText, todayIso) : null;
+  const detected = userTexts.length > 0 ? resolveIntentWithHistory(userTexts, todayIso) : null;
   if (detected) {
     const toolResult = await executeStudioTool(detected.toolName, detected.args);
     const toolLabel = TOOL_DISPLAY_LABELS[detected.toolName] ?? detected.toolName;
@@ -273,7 +314,7 @@ export async function POST(req: Request) {
         role: "user",
         parts: [
           {
-            text: `Dữ liệu vừa truy xuất từ hàm ${detected.toolName}:\n${JSON.stringify(toolResult)}\n\nHãy tổng hợp ngắn gọn, rõ ràng để trả lời yêu cầu trên.`,
+            text: `Dữ liệu mới nhất vừa truy xuất từ hàm ${detected.toolName}:\n${JSON.stringify(toolResult)}\n\nHãy tổng hợp ngắn gọn, rõ ràng để trả lời yêu cầu trên.`,
           },
         ],
       },
@@ -307,15 +348,22 @@ export async function POST(req: Request) {
       }
     }
 
-    // Nếu Google AI đang bận/timeout sau 4.5s, trả ngay dữ liệu đã lấy sẵn
+    const reasonPrefix =
+      aiRes.status === 429
+        ? "Hạn mức AI miễn phí trong ngày đã hết, dưới đây là dữ liệu mới nhất từ hệ thống:"
+        : "Máy chủ AI đang phản hồi chậm, dưới đây là dữ liệu trực tiếp từ hệ thống:";
+
     return NextResponse.json({
-      reply: `Máy chủ AI đang phản hồi chậm, dưới đây là dữ liệu trực tiếp từ hệ thống:\n\n${detected.formatFallback(toolResult)}`,
-      routedVia: "Truy vấn trực tiếp (AI chậm)",
+      reply: `${reasonPrefix}\n\n${detected.formatFallback(toolResult)}`,
+      routedVia:
+        aiRes.status === 429
+          ? "Truy vấn trực tiếp (Hết quota AI trong ngày)"
+          : "Truy vấn trực tiếp (AI chậm)",
       toolsUsed: [toolLabel],
     });
   }
 
-  // Luồng Tool Calling đa năng cho các câu hỏi tổng hợp hoặc ngoài 4 mẫu trên
+  // Luồng Tool Calling đa năng cho các câu hỏi tự do
   const toolsUsed = new Set<string>();
   let activeModel = FAST_MODELS[0];
 
@@ -341,6 +389,16 @@ export async function POST(req: Request) {
     );
 
     if (!result.ok || !result.data) {
+      if (result.status === 429) {
+        return NextResponse.json(
+          {
+            error:
+              "API Key Gemini đã hết 20 lượt miễn phí trong ngày (429). Bạn vẫn có thể hỏi trực tiếp về lịch chụp, booking, album hoặc doanh thu/công nợ để hệ thống trả dữ liệu ngay, hoặc thay GEMINI_API_KEY mới trên Google AI Studio.",
+          },
+          { status: 429 }
+        );
+      }
+
       return NextResponse.json(
         {
           error:
