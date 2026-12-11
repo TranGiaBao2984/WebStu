@@ -36,109 +36,15 @@ interface GeminiApiResponse {
   error?: { code?: number; message?: string; status?: string };
 }
 
-const PREFERRED_MODELS = [
-  "gemini-3.8-flash",
-  "gemini-3.8-flash-lite",
-  "gemini-3.5-flash",
-];
-
-async function discoverExtraFlashModels(apiKey: string): Promise<string[]> {
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
-      { method: "GET", signal: AbortSignal.timeout(4000) }
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as {
-      models?: Array<{
-        name?: string;
-        supportedGenerationMethods?: string[];
-      }>;
-    };
-
-    const excluded = [
-      "2.0",
-      "2.5",
-      "embedding",
-      "imagen",
-      "veo",
-      "tts",
-      "audio",
-      "robotics",
-      "computer-use",
-      "deep-research",
-    ];
-
-    return (data.models ?? [])
-      .filter((m) => {
-        const raw = (m.name ?? "").replace(/^models\//, "").toLowerCase();
-        const methods = m.supportedGenerationMethods ?? [];
-        if (!methods.includes("generateContent")) return false;
-        if (!raw.includes("gemini") || !raw.includes("flash")) return false;
-        return !excluded.some((kw) => raw.includes(kw));
-      })
-      .map((m) => (m.name ?? "").replace(/^models\//, ""))
-      .filter(Boolean)
-      .reverse()
-      .slice(0, 2);
-  } catch {
-    return [];
-  }
+interface DetectedIntent {
+  toolName: string;
+  args: Record<string, unknown>;
+  formatFallback: (res: Record<string, unknown>) => string;
 }
 
-async function callGeminiFast(
-  apiKey: string,
-  payload: Record<string, unknown>
-): Promise<{
-  ok: boolean;
-  model: string;
-  data?: GeminiApiResponse;
-  errors: string[];
-}> {
-  const tried = new Set<string>();
-  const errors: string[] = [];
+const FAST_MODELS = ["gemini-3.8-flash-lite", "gemini-3.8-flash"];
 
-  const tryCandidates = async (candidates: string[]) => {
-    for (const modelName of candidates) {
-      if (tried.has(modelName)) continue;
-      tried.add(modelName);
-
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(8000),
-        });
-
-        const data = (await res.json()) as GeminiApiResponse;
-        if (res.ok) {
-          return { ok: true, model: modelName, data, errors };
-        }
-        errors.push(`${modelName} (${res.status}): ${data.error?.message || res.statusText}`);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Timeout";
-        errors.push(`${modelName}: ${msg}`);
-      }
-    }
-    return null;
-  };
-
-  const firstPass = await tryCandidates(PREFERRED_MODELS);
-  if (firstPass) return firstPass;
-
-  const extraModels = await discoverExtraFlashModels(apiKey);
-  const secondPass = await tryCandidates(extraModels);
-  if (secondPass) return secondPass;
-
-  return { ok: false, model: PREFERRED_MODELS[0], errors };
-}
-
-async function runDirectFallback(
-  userPrompt: string,
-  todayIso: string
-): Promise<{ reply: string; toolsUsed: string[] } | null> {
+function detectStudioIntent(userPrompt: string, todayIso: string): DetectedIntent | null {
   const lower = userPrompt.toLowerCase();
 
   // 1. Thống kê doanh thu & công nợ
@@ -151,56 +57,57 @@ async function runDirectFallback(
   ) {
     const monthMatch = userPrompt.match(/\d{4}-(0[1-9]|1[0-2])/);
     const targetMonth = monthMatch ? monthMatch[0] : todayIso.slice(0, 7);
-    const res = await executeStudioTool("get_monthly_revenue_and_debt", {
-      month: targetMonth,
-    });
-
-    const debtors = Array.isArray(res.topDebtors)
-      ? (res.topDebtors as Array<Record<string, unknown>>)
-      : [];
-
-    const summaryLines = [
-      `Thống kê tài chính tháng ${targetMonth}:`,
-      `• Doanh thu thực thu trong tháng: ${Number(res.collectedRevenue ?? 0).toLocaleString("vi-VN")}đ (${res.paymentCountInMonth ?? 0} giao dịch)`,
-      `• Giá trị booking phát sinh trong tháng: ${Number(res.contractedValueInMonth ?? 0).toLocaleString("vi-VN")}đ (${res.bookingCountInMonth ?? 0} booking)`,
-      `• Chi phí đã thanh toán trong tháng: ${Number(res.paidExpenses ?? 0).toLocaleString("vi-VN")}đ`,
-      `• Tổng công nợ khách hàng đang còn lại: ${Number(res.totalOutstandingDebt ?? 0).toLocaleString("vi-VN")}đ (${res.debtorCount ?? 0} booking chưa thanh toán hết)`,
-    ];
-
-    if (debtors.length > 0) {
-      summaryLines.push("", "Danh sách booking còn công nợ:");
-      for (const d of debtors) {
-        summaryLines.push(
-          `• ${d.shortCode} — ${d.title} (${d.clientName}): còn nợ ${Number(d.remaining ?? 0).toLocaleString("vi-VN")}đ / ${Number(d.totalPrice ?? 0).toLocaleString("vi-VN")}đ (${d.statusLabel})`
-        );
-      }
-    }
 
     return {
-      reply: `Máy chủ AI đang quá tải tạm thời, dưới đây là báo cáo trực tiếp từ hệ thống:\n\n${summaryLines.join("\n")}`,
-      toolsUsed: [TOOL_DISPLAY_LABELS.get_monthly_revenue_and_debt],
+      toolName: "get_monthly_revenue_and_debt",
+      args: { month: targetMonth },
+      formatFallback: (res) => {
+        const debtors = Array.isArray(res.topDebtors)
+          ? (res.topDebtors as Array<Record<string, unknown>>)
+          : [];
+
+        const lines = [
+          `Thống kê tài chính tháng ${targetMonth}:`,
+          `• Doanh thu thực thu trong tháng: ${Number(res.collectedRevenue ?? 0).toLocaleString("vi-VN")}đ (${res.paymentCountInMonth ?? 0} giao dịch)`,
+          `• Giá trị booking phát sinh trong tháng: ${Number(res.contractedValueInMonth ?? 0).toLocaleString("vi-VN")}đ (${res.bookingCountInMonth ?? 0} booking)`,
+          `• Chi phí đã thanh toán trong tháng: ${Number(res.paidExpenses ?? 0).toLocaleString("vi-VN")}đ`,
+          `• Tổng công nợ khách hàng đang còn lại: ${Number(res.totalOutstandingDebt ?? 0).toLocaleString("vi-VN")}đ (${res.debtorCount ?? 0} booking chưa thanh toán hết)`,
+        ];
+
+        if (debtors.length > 0) {
+          lines.push("", "Danh sách booking còn công nợ:");
+          for (const d of debtors) {
+            lines.push(
+              `• ${d.shortCode} — ${d.title} (${d.clientName}): còn nợ ${Number(d.remaining ?? 0).toLocaleString("vi-VN")}đ / ${Number(d.totalPrice ?? 0).toLocaleString("vi-VN")}đ (${d.statusLabel})`
+            );
+          }
+        }
+        return lines.join("\n");
+      },
     };
   }
 
-  // 2. Kiểm tra tiến độ chọn ảnh album
+  // 2. Tiến độ chọn ảnh album
   if (lower.includes("album") || lower.includes("chọn ảnh") || lower.includes("retouch")) {
-    const res = await executeStudioTool("check_album_selection_status", { query: "" });
-    const albums = Array.isArray(res.albums)
-      ? (res.albums as Array<Record<string, unknown>>)
-      : [];
+    return {
+      toolName: "check_album_selection_status",
+      args: { query: "" },
+      formatFallback: (res) => {
+        const albums = Array.isArray(res.albums)
+          ? (res.albums as Array<Record<string, unknown>>)
+          : [];
 
-    const lines =
-      albums.length === 0
-        ? ["Hiện chưa có album nào trong hệ thống."]
-        : albums.map((a) => {
+        if (albums.length === 0) {
+          return "Hiện chưa có album nào trong hệ thống.";
+        }
+        return albums
+          .map((a) => {
             const quota = a.maxSelectable ? `/${a.maxSelectable} ảnh` : " ảnh";
             const client = a.clientName ? ` — Khách: ${a.clientName}` : "";
             return `• ${a.title}${client}: đã chọn ${a.selectedCount}${quota} (${a.statusLabel})`;
-          });
-
-    return {
-      reply: `Máy chủ AI đang quá tải tạm thời, dưới đây là dữ liệu trực tiếp từ hệ thống:\n\n${lines.join("\n")}`,
-      toolsUsed: [TOOL_DISPLAY_LABELS.check_album_selection_status],
+          })
+          .join("\n");
+      },
     };
   }
 
@@ -213,22 +120,25 @@ async function runDirectFallback(
   ) {
     const codeMatch = userPrompt.match(/#[a-z0-9]+/i);
     const query = codeMatch ? codeMatch[0] : "";
-    const res = await executeStudioTool("lookup_booking_status", { query });
-    const bookings = Array.isArray(res.bookings)
-      ? (res.bookings as Array<Record<string, unknown>>)
-      : [];
-
-    const lines =
-      bookings.length === 0
-        ? ["Không tìm thấy booking nào phù hợp trong hệ thống."]
-        : bookings.map(
-            (b) =>
-              `• ${b.shortCode} — ${b.title} (${b.clientName}): ${b.statusLabel} | Tổng: ${Number(b.totalPrice ?? 0).toLocaleString("vi-VN")}đ, còn lại: ${Number(b.remaining ?? 0).toLocaleString("vi-VN")}đ`
-          );
 
     return {
-      reply: `Máy chủ AI đang quá tải tạm thời, dưới đây là danh sách booking trực tiếp từ hệ thống:\n\n${lines.join("\n")}`,
-      toolsUsed: [TOOL_DISPLAY_LABELS.lookup_booking_status],
+      toolName: "lookup_booking_status",
+      args: { query },
+      formatFallback: (res) => {
+        const bookings = Array.isArray(res.bookings)
+          ? (res.bookings as Array<Record<string, unknown>>)
+          : [];
+
+        if (bookings.length === 0) {
+          return "Không tìm thấy booking nào phù hợp trong hệ thống.";
+        }
+        return bookings
+          .map(
+            (b) =>
+              `• ${b.shortCode} — ${b.title} (${b.clientName}): ${b.statusLabel} | Tổng: ${Number(b.totalPrice ?? 0).toLocaleString("vi-VN")}đ, còn lại: ${Number(b.remaining ?? 0).toLocaleString("vi-VN")}đ`
+          )
+          .join("\n");
+      },
     };
   }
 
@@ -241,29 +151,65 @@ async function runDirectFallback(
   ) {
     const dateMatch = userPrompt.match(/\d{4}-\d{2}-\d{2}/);
     const targetDate = dateMatch ? dateMatch[0] : todayIso;
-    const res = await executeStudioTool("check_available_schedule", { date: targetDate });
-    const sessions = Array.isArray(res.bookedSessions)
-      ? (res.bookedSessions as Array<Record<string, unknown>>)
-      : [];
-
-    const lines =
-      sessions.length === 0
-        ? [`Ngày ${targetDate} hiện chưa có ca chụp nào được đặt (trống cả ngày).`]
-        : [
-            `Ngày ${targetDate} có ${sessions.length} ca chụp đã đặt:`,
-            ...sessions.map(
-              (s) =>
-                `• ${s.startTime} – ${s.endTime}: ${s.bookingTitle ?? "Ca chụp"} (${s.clientName ?? "Khách"})${s.location ? ` tại ${s.location}` : ""}`
-            ),
-          ];
 
     return {
-      reply: `Máy chủ AI đang quá tải tạm thời, dưới đây là lịch chụp trực tiếp từ hệ thống:\n\n${lines.join("\n")}`,
-      toolsUsed: [TOOL_DISPLAY_LABELS.check_available_schedule],
+      toolName: "check_available_schedule",
+      args: { date: targetDate },
+      formatFallback: (res) => {
+        const sessions = Array.isArray(res.bookedSessions)
+          ? (res.bookedSessions as Array<Record<string, unknown>>)
+          : [];
+
+        if (sessions.length === 0) {
+          return `Ngày ${targetDate} hiện chưa có ca chụp nào được đặt (trống cả ngày).`;
+        }
+        return [
+          `Ngày ${targetDate} có ${sessions.length} ca chụp đã đặt:`,
+          ...sessions.map(
+            (s) =>
+              `• ${s.startTime} – ${s.endTime}: ${s.bookingTitle ?? "Ca chụp"} (${s.clientName ?? "Khách"})${s.location ? ` tại ${s.location}` : ""}`
+          ),
+        ].join("\n");
+      },
     };
   }
 
   return null;
+}
+
+async function callGeminiOnce(
+  apiKey: string,
+  payload: Record<string, unknown>,
+  timeoutMs = 4500
+): Promise<{
+  ok: boolean;
+  model: string;
+  data?: GeminiApiResponse;
+  error?: string;
+}> {
+  let lastError = "";
+
+  for (const modelName of FAST_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+
+      const data = (await res.json()) as GeminiApiResponse;
+      if (res.ok) {
+        return { ok: true, model: modelName, data };
+      }
+      lastError = `${modelName} (${res.status}): ${data.error?.message || res.statusText}`;
+    } catch (err) {
+      lastError = `${modelName}: ${err instanceof Error ? err.message : "Timeout"}`;
+    }
+  }
+
+  return { ok: false, model: FAST_MODELS[0], error: lastError };
 }
 
 export async function POST(req: Request) {
@@ -286,7 +232,9 @@ export async function POST(req: Request) {
   let latestUserText = "";
 
   if (Array.isArray(body.messages) && body.messages.length > 0) {
-    for (const msg of body.messages) {
+    // Chỉ gửi tối đa 8 tin nhắn gần nhất để giảm dung lượng token và tăng tốc độ phản hồi
+    const recentMessages = body.messages.slice(-8);
+    for (const msg of recentMessages) {
       if (!msg.content?.trim()) continue;
       if (msg.role === "user") latestUserText = msg.content.trim();
       contents.push({
@@ -307,45 +255,96 @@ export async function POST(req: Request) {
   }
 
   const todayIso = getDateKeyHCM();
-  const systemInstruction = {
-    parts: [
-      {
-        text: [
-          "Bạn là Trợ lý AI vận hành nội bộ của studio nhiếp ảnh Framevis.",
-          `Hôm nay là ngày ${todayIso} (múi giờ Việt Nam GMT+7).`,
-          "Khi người dùng hỏi về lịch trống, ca chụp, trạng thái đơn hàng/booking, doanh thu tháng, công nợ thanh toán hoặc tiến độ chọn ảnh của khách, hãy chủ động gọi các hàm backend (tools) được cung cấp để lấy dữ liệu thật trước khi trả lời.",
-          "Trả lời bằng tiếng Việt rõ ràng, súc tích, định dạng tiền tệ VNĐ dễ đọc và không tự bịa số liệu nếu hệ thống trả về trống.",
-        ].join(" "),
-      },
-    ],
-  };
+  const baseSystemText = [
+    "Bạn là Trợ lý AI vận hành nội bộ của studio nhiếp ảnh Framevis.",
+    `Hôm nay là ngày ${todayIso} (múi giờ Việt Nam GMT+7).`,
+    "Trả lời bằng tiếng Việt ngắn gọn, súc tích, định dạng tiền tệ VNĐ dễ đọc và tuyệt đối bám sát số liệu hệ thống cung cấp.",
+  ].join(" ");
 
+  // Fast-path: Truy vấn trực tiếp DB trước, sau đó chỉ gọi AI 1 lần để tổng hợp (giảm 50% độ trễ)
+  const detected = latestUserText ? detectStudioIntent(latestUserText, todayIso) : null;
+  if (detected) {
+    const toolResult = await executeStudioTool(detected.toolName, detected.args);
+    const toolLabel = TOOL_DISPLAY_LABELS[detected.toolName] ?? detected.toolName;
+
+    const singlePassContents: GeminiContent[] = [
+      ...contents,
+      {
+        role: "user",
+        parts: [
+          {
+            text: `Dữ liệu vừa truy xuất từ hàm ${detected.toolName}:\n${JSON.stringify(toolResult)}\n\nHãy tổng hợp ngắn gọn, rõ ràng để trả lời yêu cầu trên.`,
+          },
+        ],
+      },
+    ];
+
+    const aiRes = await callGeminiOnce(
+      apiKey,
+      {
+        systemInstruction: { parts: [{ text: baseSystemText }] },
+        contents: singlePassContents,
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 600,
+        },
+      },
+      4500
+    );
+
+    if (aiRes.ok && aiRes.data) {
+      const replyText = (aiRes.data.candidates?.[0]?.content?.parts ?? [])
+        .map((p) => p.text ?? "")
+        .join("")
+        .trim();
+
+      if (replyText) {
+        return NextResponse.json({
+          reply: replyText,
+          routedVia: aiRes.model,
+          toolsUsed: [toolLabel],
+        });
+      }
+    }
+
+    // Nếu Google AI đang bận/timeout sau 4.5s, trả ngay dữ liệu đã lấy sẵn
+    return NextResponse.json({
+      reply: `Máy chủ AI đang phản hồi chậm, dưới đây là dữ liệu trực tiếp từ hệ thống:\n\n${detected.formatFallback(toolResult)}`,
+      routedVia: "Truy vấn trực tiếp (AI chậm)",
+      toolsUsed: [toolLabel],
+    });
+  }
+
+  // Luồng Tool Calling đa năng cho các câu hỏi tổng hợp hoặc ngoài 4 mẫu trên
   const toolsUsed = new Set<string>();
-  let activeModel = PREFERRED_MODELS[0];
+  let activeModel = FAST_MODELS[0];
 
   for (let step = 0; step < 3; step++) {
-    const result = await callGeminiFast(apiKey, {
-      systemInstruction,
-      contents,
-      tools: [{ functionDeclarations: STUDIO_TOOL_DECLARATIONS }],
-    });
+    const result = await callGeminiOnce(
+      apiKey,
+      {
+        systemInstruction: {
+          parts: [
+            {
+              text: `${baseSystemText} Khi cần số liệu lịch chụp, booking, doanh thu, công nợ hoặc album, hãy gọi các hàm backend được cung cấp.`,
+            },
+          ],
+        },
+        contents,
+        tools: [{ functionDeclarations: STUDIO_TOOL_DECLARATIONS }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 600,
+        },
+      },
+      5000
+    );
 
     if (!result.ok || !result.data) {
-      if (step === 0 && latestUserText) {
-        const direct = await runDirectFallback(latestUserText, todayIso);
-        if (direct) {
-          return NextResponse.json({
-            reply: direct.reply,
-            routedVia: "Truy vấn trực tiếp (AI tạm bận)",
-            toolsUsed: direct.toolsUsed,
-          });
-        }
-      }
-
       return NextResponse.json(
         {
           error:
-            result.errors[0] ||
+            result.error ||
             "Máy chủ AI đang quá tải tạm thời. Vui lòng thử lại sau ít giây.",
         },
         { status: 502 }
