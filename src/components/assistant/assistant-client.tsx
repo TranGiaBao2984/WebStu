@@ -10,6 +10,7 @@ import {
   CalendarSearch,
   PackageSearch,
   Images,
+  Wallet,
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,11 @@ const QUICK_PROMPTS = [
     label: "Kiểm tra lịch trống hôm nay",
     icon: CalendarSearch,
     prompt: "Kiểm tra giúp tôi lịch chụp hôm nay của studio còn trống khung giờ nào?",
+  },
+  {
+    label: "Doanh thu & công nợ tháng này",
+    icon: Wallet,
+    prompt: "Thống kê doanh thu và danh sách khách hàng còn công nợ trong tháng này giúp tôi.",
   },
   {
     label: "Tiến độ khách chọn ảnh",
@@ -162,7 +168,7 @@ export function AssistantClient() {
               </Badge>
             </div>
             <CardDescription>
-              AI tự động gọi hàm backend để kiểm tra lịch trống, tra cứu booking và tiến độ chọn ảnh từ cơ sở dữ liệu thật của studio.
+              AI tự động gọi hàm backend để kiểm tra lịch trống, tra cứu booking, doanh thu, công nợ và tiến độ chọn ảnh từ cơ sở dữ liệu thật của studio.
             </CardDescription>
           </div>
 
@@ -194,11 +200,11 @@ export function AssistantClient() {
                   Bạn cần kiểm tra dữ liệu gì của studio?
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Hỏi tự nhiên bằng tiếng Việt (kèm ngày chụp, mã booking hoặc tên khách hàng) — AI sẽ tự gọi đúng hàm tra cứu và tổng hợp kết quả.
+                  Hỏi tự nhiên bằng tiếng Việt (kèm ngày chụp, tháng doanh thu, mã booking hoặc tên khách hàng) — AI sẽ tự gọi đúng hàm tra cứu và tổng hợp kết quả.
                 </p>
               </div>
 
-              <div className="grid w-full max-w-2xl gap-2.5 sm:grid-cols-3">
+              <div className="grid w-full max-w-3xl gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                 {QUICK_PROMPTS.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -309,7 +315,7 @@ export function AssistantClient() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ví dụ: Kiểm tra lịch trống ngày 2026-12-20 hoặc tra cứu booking của khách Minh Anh..."
+              placeholder="Ví dụ: Thống kê doanh thu tháng 2026-12 hoặc khách nào đang còn công nợ..."
               className="min-h-[44px] resize-none rounded-xl bg-card text-sm"
             />
             <Button

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { formatTimeVN, parseTstzRange } from "@/lib/date";
+import { formatTimeVN, getDateKeyHCM, parseTstzRange } from "@/lib/date";
 
 export interface FunctionDeclaration {
   name: string;
@@ -21,6 +21,7 @@ export const TOOL_DISPLAY_LABELS: Record<string, string> = {
   check_available_schedule: "Kiểm tra lịch chụp",
   lookup_booking_status: "Tra cứu trạng thái booking",
   check_album_selection_status: "Kiểm tra tiến độ chọn ảnh",
+  get_monthly_revenue_and_debt: "Thống kê doanh thu & công nợ",
 };
 
 export const STUDIO_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -69,6 +70,22 @@ export const STUDIO_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ["query"],
+    },
+  },
+  {
+    name: "get_monthly_revenue_and_debt",
+    description:
+      "Thống kê doanh thu thực thu, giá trị hợp đồng phát sinh, chi phí đã chi và danh sách công nợ khách hàng chưa thanh toán hết theo tháng (định dạng YYYY-MM).",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        month: {
+          type: "STRING",
+          description:
+            "Tháng cần thống kê theo định dạng YYYY-MM, ví dụ 2026-12. Để chuỗi rỗng nếu muốn lấy tháng hiện tại.",
+        },
+      },
+      required: ["month"],
     },
   },
 ];
@@ -154,7 +171,10 @@ export async function executeStudioTool(
           };
         })
         .sort((a, b) => a.startTimestamp - b.startTimestamp)
-        .map(({ startTimestamp, ...rest }) => { void startTimestamp; return rest; });
+        .map(({ startTimestamp, ...rest }) => {
+          void startTimestamp;
+          return rest;
+        });
 
       return {
         ok: true,
@@ -192,7 +212,6 @@ export async function executeStudioTool(
 
       let results = bookings ?? [];
 
-      // Nếu không khớp theo mã/tiêu đề booking, tìm thêm theo tên hoặc SĐT khách hàng
       if (q && results.length === 0) {
         const { data: matchedClients } = await supabase
           .from("clients")
@@ -304,6 +323,153 @@ export async function executeStudioTool(
             clientNote: a.client_note,
           };
         }),
+      };
+    }
+
+    if (name === "get_monthly_revenue_and_debt") {
+      const rawMonth = String(args.month ?? "").trim();
+      const targetMonth = rawMonth || getDateKeyHCM().slice(0, 7);
+
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(targetMonth)) {
+        return {
+          ok: false,
+          error:
+            "Định dạng tháng không hợp lệ. Cần định dạng YYYY-MM, ví dụ 2026-12.",
+        };
+      }
+
+      const [yearStr, monthStr] = targetMonth.split("-");
+      const year = Number(yearStr);
+      const monthNum = Number(monthStr);
+      const nextYear = monthNum === 12 ? year + 1 : year;
+      const nextMonth = monthNum === 12 ? 1 : monthNum + 1;
+
+      const monthStart = `${targetMonth}-01T00:00:00+07:00`;
+      const nextMonthStart = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01T00:00:00+07:00`;
+
+      const [
+        { data: monthPayments, error: payErr },
+        { data: monthExpenses, error: expErr },
+        { data: activeBookings, error: bkErr },
+        { data: allFinancials, error: finErr },
+      ] = await Promise.all([
+        supabase
+          .from("payments")
+          .select("amount, paid_at")
+          .gte("paid_at", monthStart)
+          .lt("paid_at", nextMonthStart),
+        supabase
+          .from("expenses")
+          .select("amount, is_paid, paid_at")
+          .eq("is_paid", true)
+          .gte("paid_at", monthStart)
+          .lt("paid_at", nextMonthStart),
+        supabase
+          .from("bookings")
+          .select("id, code, title, status, total_price, created_at, clients(name, phone)")
+          .neq("status", "cancelled")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("v_booking_financials")
+          .select("booking_id, paid, remaining"),
+      ]);
+
+      const firstErr = payErr || expErr || bkErr || finErr;
+      if (firstErr) {
+        return {
+          ok: false,
+          error: `Lỗi thống kê tài chính: ${firstErr.message}`,
+        };
+      }
+
+      const collectedRevenue = (monthPayments ?? []).reduce(
+        (sum, p) => sum + Number(p.amount ?? 0),
+        0
+      );
+      const paidExpenses = (monthExpenses ?? []).reduce(
+        (sum, e) => sum + Number(e.amount ?? 0),
+        0
+      );
+      const netCashflow = collectedRevenue - paidExpenses;
+
+      const finMap = new Map<string, { paid: number; remaining: number }>();
+      for (const f of allFinancials ?? []) {
+        if (f.booking_id) {
+          finMap.set(f.booking_id, {
+            paid: Number(f.paid ?? 0),
+            remaining: Number(f.remaining ?? 0),
+          });
+        }
+      }
+
+      const startMs = new Date(monthStart).getTime();
+      const endMs = new Date(nextMonthStart).getTime();
+
+      let contractedValueInMonth = 0;
+      let bookingCountInMonth = 0;
+      let monthlyDebt = 0;
+      let totalOutstandingDebt = 0;
+
+      const debtors: Array<{
+        shortCode: string;
+        title: string;
+        clientName: string;
+        clientPhone: string | null;
+        statusLabel: string;
+        totalPrice: number;
+        paid: number;
+        remaining: number;
+        isCreatedInTargetMonth: boolean;
+      }> = [];
+
+      for (const b of activeBookings ?? []) {
+        const total = Number(b.total_price ?? 0);
+        const fin = finMap.get(b.id) ?? { paid: 0, remaining: total };
+        const remaining = Math.max(0, fin.remaining);
+        const createdMs = new Date(b.created_at).getTime();
+        const isInMonth = createdMs >= startMs && createdMs < endMs;
+
+        if (isInMonth) {
+          contractedValueInMonth += total;
+          bookingCountInMonth += 1;
+          monthlyDebt += remaining;
+        }
+
+        if (remaining > 0) {
+          totalOutstandingDebt += remaining;
+          const client = unwrapOne(
+            b.clients as { name: string; phone: string | null } | null
+          );
+          debtors.push({
+            shortCode: `#${b.code.slice(-6)}`,
+            title: b.title,
+            clientName: client?.name ?? "Khách lẻ",
+            clientPhone: client?.phone ?? null,
+            statusLabel: BOOKING_STATUS_VI[String(b.status)] ?? String(b.status),
+            totalPrice: total,
+            paid: fin.paid,
+            remaining,
+            isCreatedInTargetMonth: isInMonth,
+          });
+        }
+      }
+
+      debtors.sort((a, b) => b.remaining - a.remaining);
+
+      return {
+        ok: true,
+        month: targetMonth,
+        timezone: "Asia/Ho_Chi_Minh (GMT+7)",
+        collectedRevenue,
+        paymentCountInMonth: monthPayments?.length ?? 0,
+        paidExpenses,
+        netCashflow,
+        contractedValueInMonth,
+        bookingCountInMonth,
+        monthlyDebt,
+        totalOutstandingDebt,
+        debtorCount: debtors.length,
+        topDebtors: debtors.slice(0, 8),
       };
     }
 
