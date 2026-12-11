@@ -648,7 +648,7 @@ export function PortfolioClient({
                   }`}
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-                  <span className="max-w-[160px] sm:max-w-none truncate">
+                  <span className="max-w-40 sm:max-w-none truncate">
                     {alb.name}
                   </span>
                   <span className="text-muted-foreground">({alb.count})</span>
@@ -809,7 +809,7 @@ export function PortfolioClient({
               <p className="text-sm font-medium">
                 {vi.portfolio.client.uploadingProgress(uploadProgress.current, uploadProgress.total)}
               </p>
-              <p className="text-xs text-muted-foreground truncate max-w-[240px] sm:max-w-xs mx-auto">
+              <p className="text-xs text-muted-foreground truncate max-w-60 sm:max-w-xs mx-auto">
                 {uploadProgress.label}
               </p>
             </div>
@@ -892,7 +892,7 @@ export function PortfolioClient({
                     : "hover:border-foreground/25"
                 }`}
               >
-                <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted">
+                <div className="relative aspect-4/5 w-full overflow-hidden bg-muted">
                   <img
                     src={photo.image_url}
                     alt={vi.portfolio.client.photoAlt(photo.album_name, index + 1)}

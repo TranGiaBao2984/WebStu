@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutGrid,
   Compass,
+  Bot,
   UsersRound,
   SlidersHorizontal,
   LogOut,
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils";
 const TOP_ITEMS = [
   { href: "/dashboard", label: vi.appShell.navTop.dashboard, icon: LayoutGrid },
   { href: "/bookings/schedule", label: vi.appShell.navTop.schedule, icon: Compass },
+  { href: "/assistant", label: "Trợ lý AI", icon: Bot },
 ] as const;
 
 const NAV_GROUPS = [
