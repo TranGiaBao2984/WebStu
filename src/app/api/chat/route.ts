@@ -42,7 +42,11 @@ interface DetectedIntent {
   formatFallback: (res: Record<string, unknown>) => string;
 }
 
-const FAST_MODELS = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
+const FAST_MODELS = [
+  "gemini-3.8-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+];
 
 function shiftMonth(ym: string, delta: number): string {
   const [yStr, mStr] = ym.split("-");
@@ -206,11 +210,15 @@ function resolveIntentWithHistory(
   const direct = detectStudioIntent(latest, todayIso);
   if (direct) return direct;
 
-  // Nếu câu hỏi ngắn mang tính nối tiếp ("vậy còn bây giờ", "còn tháng trước?", "ngày mai thì sao?"), kế thừa ngữ cảnh từ câu trước
-  if (latest.length <= 60 && userMessages.length >= 2) {
-    const previousUserPrompt = userMessages[userMessages.length - 2];
-    const inherited = detectStudioIntent(`${previousUserPrompt} ${latest}`, todayIso);
-    if (inherited) return inherited;
+  // Quét ngược tối đa 5 tin nhắn gần nhất để kế thừa chủ đề gốc ngay cả khi hỏi nối tiếp nhiều lần
+  if (latest.length <= 70 && userMessages.length >= 2) {
+    const startIdx = Math.max(0, userMessages.length - 6);
+    for (let i = userMessages.length - 2; i >= startIdx; i--) {
+      const prev = userMessages[i];
+      if (!detectStudioIntent(prev, todayIso)) continue;
+      const inherited = detectStudioIntent(`${prev} ${latest}`, todayIso);
+      if (inherited) return inherited;
+    }
   }
 
   return null;
@@ -224,11 +232,13 @@ async function callGeminiOnce(
   ok: boolean;
   model: string;
   status: number;
+  sawQuotaExceeded: boolean;
   data?: GeminiApiResponse;
   error?: string;
 }> {
   let lastError = "";
   let lastStatus = 502;
+  let sawQuotaExceeded = false;
 
   for (const modelName of FAST_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
@@ -242,8 +252,9 @@ async function callGeminiOnce(
 
       const data = (await res.json()) as GeminiApiResponse;
       if (res.ok) {
-        return { ok: true, model: modelName, status: res.status, data };
+        return { ok: true, model: modelName, status: res.status, sawQuotaExceeded, data };
       }
+      if (res.status === 429) sawQuotaExceeded = true;
       lastStatus = res.status;
       lastError = `${modelName} (${res.status}): ${data.error?.message || res.statusText}`;
     } catch (err) {
@@ -252,7 +263,13 @@ async function callGeminiOnce(
     }
   }
 
-  return { ok: false, model: FAST_MODELS[0], status: lastStatus, error: lastError };
+  return {
+    ok: false,
+    model: FAST_MODELS[0],
+    status: sawQuotaExceeded ? 429 : lastStatus,
+    sawQuotaExceeded,
+    error: lastError,
+  };
 }
 
 export async function POST(req: Request) {
@@ -275,7 +292,7 @@ export async function POST(req: Request) {
   const userTexts: string[] = [];
 
   if (Array.isArray(body.messages) && body.messages.length > 0) {
-    const recentMessages = body.messages.slice(-8);
+    const recentMessages = body.messages.slice(-10);
     for (const msg of recentMessages) {
       if (!msg.content?.trim()) continue;
       if (msg.role === "user") userTexts.push(msg.content.trim());
@@ -348,17 +365,15 @@ export async function POST(req: Request) {
       }
     }
 
-    const reasonPrefix =
-      aiRes.status === 429
-        ? "Hạn mức AI miễn phí trong ngày đã hết, dưới đây là dữ liệu mới nhất từ hệ thống:"
-        : "Máy chủ AI đang phản hồi chậm, dưới đây là dữ liệu trực tiếp từ hệ thống:";
+    const reasonPrefix = aiRes.sawQuotaExceeded
+      ? "Hạn mức AI miễn phí trong ngày đã hết, dưới đây là dữ liệu mới nhất từ hệ thống:"
+      : "Máy chủ AI đang phản hồi chậm, dưới đây là dữ liệu trực tiếp từ hệ thống:";
 
     return NextResponse.json({
       reply: `${reasonPrefix}\n\n${detected.formatFallback(toolResult)}`,
-      routedVia:
-        aiRes.status === 429
-          ? "Truy vấn trực tiếp (Hết quota AI trong ngày)"
-          : "Truy vấn trực tiếp (AI chậm)",
+      routedVia: aiRes.sawQuotaExceeded
+        ? "Truy vấn trực tiếp (Hết quota AI trong ngày)"
+        : "Truy vấn trực tiếp (AI chậm)",
       toolsUsed: [toolLabel],
     });
   }
@@ -389,7 +404,7 @@ export async function POST(req: Request) {
     );
 
     if (!result.ok || !result.data) {
-      if (result.status === 429) {
+      if (result.sawQuotaExceeded) {
         return NextResponse.json(
           {
             error:
