@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Bot,
   Send,
   Sparkles,
   Wrench,
-  RotateCcw,
   CalendarSearch,
   PackageSearch,
   Images,
   Wallet,
   UserRound,
+  History,
+  Trash2,
+  MessageSquare,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +35,22 @@ interface ChatMessage {
   routedVia?: string;
   toolsUsed?: string[];
   isError?: boolean;
+}
+
+interface ChatSession {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: ChatMessage[];
+}
+
+const STORAGE_KEY = "framevis_assistant_sessions_v1";
+const STORAGE_EVENT = "framevis-assistant-sessions-change";
+const MAX_SESSIONS = 30;
+let idSeq = 0;
+function nextUniqueId(prefix: string): string {
+  idSeq += 1;
+  return `${prefix}-${Date.now()}-${idSeq}`;
 }
 
 const QUICK_PROMPTS = [
@@ -57,30 +76,177 @@ const QUICK_PROMPTS = [
   },
 ];
 
+function subscribeSessions(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", callback);
+  window.addEventListener(STORAGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(STORAGE_EVENT, callback);
+  };
+}
+
+function getSessionsSnapshot(): string {
+  if (typeof window === "undefined") return "[]";
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+
+function getServerSessionsSnapshot(): string {
+  return "[]";
+}
+
+function readSessionsFromStorage(): ChatSession[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ChatSession[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function updateStoredSessions(updater: (prev: ChatSession[]) => ChatSession[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const next = updater(readSessionsFromStorage()).slice(0, MAX_SESSIONS);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(STORAGE_EVENT));
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn lưu trữ
+  }
+}
+
+function formatNowVN(): string {
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    hour12: false,
+  }).format(new Date());
+}
+
 export function AssistantClient() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const rawSessionsJson = useSyncExternalStore(
+    subscribeSessions,
+    getSessionsSnapshot,
+    getServerSessionsSnapshot
+  );
+
+  const sessions = useMemo<ChatSession[]>(() => {
+    try {
+      const parsed = JSON.parse(rawSessionsJson);
+      return Array.isArray(parsed) ? (parsed as ChatSession[]) : [];
+    } catch {
+      return [];
+    }
+  }, [rawSessionsJson]);
+
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollBottomRef = useRef<HTMLDivElement | null>(null);
-  const msgSeqRef = useRef(0);
+
+  const currentSession = useMemo<ChatSession | null>(() => {
+    if (isCreatingNew) return null;
+    if (activeSessionId) {
+      return sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null;
+    }
+    return sessions[0] ?? null;
+  }, [activeSessionId, isCreatingNew, sessions]);
+
+  const messages = useMemo(
+    () => currentSession?.messages ?? [],
+    [currentSession]
+  );
 
   useEffect(() => {
     scrollBottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
+  const handleNewChat = () => {
+    if (loading) return;
+    setIsCreatingNew(true);
+    setActiveSessionId(null);
+    setInput("");
+  };
+
+  const handleSelectSession = (sessionId: string) => {
+    if (loading) return;
+    setActiveSessionId(sessionId);
+    setIsCreatingNew(false);
+    setShowHistory(false);
+  };
+
+  const handleDeleteSession = (e: React.MouseEvent, sessionId: string) => {
+    e.stopPropagation();
+    if (loading) return;
+    updateStoredSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    if (currentSession?.id === sessionId) {
+      setActiveSessionId(null);
+    }
+  };
+
+  const handleClearAllHistory = () => {
+    if (loading) return;
+    updateStoredSessions(() => []);
+    setActiveSessionId(null);
+    setIsCreatingNew(false);
+    setShowHistory(false);
+  };
+
   const sendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
     if (!trimmed || loading) return;
 
-    msgSeqRef.current += 1;
     const userMsg: ChatMessage = {
-      id: `u-${msgSeqRef.current}`,
+      id: nextUniqueId("u"),
       role: "user",
       content: trimmed,
     };
 
+    const timestampLabel = formatNowVN();
+    let targetSessionId = currentSession?.id ?? "";
     const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
+
+    if (!targetSessionId) {
+      targetSessionId = nextUniqueId("s");
+      const newSession: ChatSession = {
+        id: targetSessionId,
+        title: trimmed.length > 55 ? `${trimmed.slice(0, 55)}...` : trimmed,
+        updatedAt: timestampLabel,
+        messages: nextHistory,
+      };
+      updateStoredSessions((prev) => [newSession, ...prev]);
+      setActiveSessionId(targetSessionId);
+      setIsCreatingNew(false);
+    } else {
+      updateStoredSessions((prev) => {
+        const existing = prev.find((s) => s.id === targetSessionId);
+        const updated: ChatSession = existing
+          ? {
+              ...existing,
+              updatedAt: timestampLabel,
+              messages: [...existing.messages, userMsg],
+            }
+          : {
+              id: targetSessionId,
+              title: trimmed.slice(0, 55),
+              updatedAt: timestampLabel,
+              messages: nextHistory,
+            };
+        return [updated, ...prev.filter((s) => s.id !== targetSessionId)];
+      });
+    }
+
     setInput("");
     setLoading(true);
 
@@ -97,42 +263,52 @@ export function AssistantClient() {
       });
 
       const data = await res.json();
-      msgSeqRef.current += 1;
-      const replyId = `a-${msgSeqRef.current}`;
+        const replyId = nextUniqueId("a");
 
-      if (!res.ok) {
-        setMessages((prev) => [
-          ...prev,
-          {
+      const assistantMsg: ChatMessage = !res.ok
+        ? {
             id: replyId,
             role: "assistant",
             content: data.error || "Có lỗi xảy ra khi xử lý yêu cầu.",
             isError: true,
-          },
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
+          }
+        : {
             id: replyId,
             role: "assistant",
             content: data.reply,
             routedVia: data.routedVia,
             toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed : [],
-          },
-        ]);
-      }
+          };
+
+      updateStoredSessions((prev) =>
+        prev.map((s) =>
+          s.id === targetSessionId
+            ? {
+                ...s,
+                updatedAt: formatNowVN(),
+                messages: [...s.messages, assistantMsg],
+              }
+            : s
+        )
+      );
     } catch {
-      msgSeqRef.current += 1;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e-${msgSeqRef.current}`,
-          role: "assistant",
-          content: "Không thể kết nối tới máy chủ.",
-          isError: true,
-        },
-      ]);
+        const errorMsg: ChatMessage = {
+        id: nextUniqueId("e"),
+        role: "assistant",
+        content: "Không thể kết nối tới máy chủ.",
+        isError: true,
+      };
+      updateStoredSessions((prev) =>
+        prev.map((s) =>
+          s.id === targetSessionId
+            ? {
+                ...s,
+                updatedAt: formatNowVN(),
+                messages: [...s.messages, errorMsg],
+              }
+            : s
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -168,24 +344,102 @@ export function AssistantClient() {
               </Badge>
             </div>
             <CardDescription>
-              AI tự động gọi hàm backend để kiểm tra lịch trống, tra cứu booking, doanh thu, công nợ và tiến độ chọn ảnh từ cơ sở dữ liệu thật của studio.
+              AI tự động gọi hàm backend để kiểm tra lịch trống, tra cứu booking, doanh thu, công nợ và tiến độ chọn ảnh. Lịch sử được lưu tự động trên trình duyệt.
             </CardDescription>
           </div>
 
-          {messages.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {sessions.length > 0 && (
+              <Button
+                type="button"
+                variant={showHistory ? "secondary" : "outline"}
+                size="sm"
+                className="h-9 shrink-0 rounded-xl text-xs font-semibold"
+                onClick={() => setShowHistory((v) => !v)}
+                disabled={loading}
+              >
+                <History className="mr-1.5 h-3.5 w-3.5" />
+                Lịch sử ({sessions.length})
+              </Button>
+            )}
+
             <Button
               type="button"
               variant="outline"
               size="sm"
               className="h-9 shrink-0 rounded-xl text-xs font-semibold"
-              onClick={() => setMessages([])}
-              disabled={loading}
+              onClick={handleNewChat}
+              disabled={loading || messages.length === 0}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
               Cuộc trò chuyện mới
             </Button>
-          )}
+          </div>
         </CardHeader>
+
+        {showHistory && sessions.length > 0 && (
+          <CardContent className="border-t border-border bg-muted/20 pt-4">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-xs font-semibold text-muted-foreground">
+                Các cuộc trò chuyện đã lưu ({sessions.length})
+              </span>
+              <button
+                type="button"
+                onClick={handleClearAllHistory}
+                className="cursor-pointer text-xs font-medium text-destructive hover:underline"
+              >
+                Xóa tất cả
+              </button>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {sessions.map((session) => {
+                const isSelected = currentSession?.id === session.id;
+                return (
+                  <div
+                    key={session.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleSelectSession(session.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleSelectSession(session.id);
+                      }
+                    }}
+                    className={cn(
+                      "group flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-3 text-left transition-colors",
+                      isSelected
+                        ? "border-[#0297DE] bg-[#0297DE]/5"
+                        : "border-border bg-card hover:border-[#0297DE]/40"
+                    )}
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[#0297DE]" />
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          {session.title}
+                        </p>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {session.updatedAt} • {session.messages.length} tin nhắn
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      title="Xóa cuộc trò chuyện này"
+                      onClick={(e) => handleDeleteSession(e, session.id)}
+                      className="cursor-pointer rounded-lg p-1 text-muted-foreground opacity-70 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        )}
       </Card>
 
       <Card className="flex min-h-[520px] flex-col justify-between overflow-hidden rounded-2xl border-border bg-card shadow-2xs">
