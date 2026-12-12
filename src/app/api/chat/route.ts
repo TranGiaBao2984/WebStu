@@ -42,11 +42,41 @@ interface DetectedIntent {
   formatFallback: (res: Record<string, unknown>) => string;
 }
 
-const FAST_MODELS = [
+// Danh sách xoay vòng cân bằng giữa cụm Gemma 4 (60M token) và các biến thể Gemini Flash (36M token)
+const ROUTER_MODEL_POOL = [
+  "gemma-4-31b-it",
   "gemini-3.8-flash-lite",
-  "gemini-3.8-flash",
+  "gemma-4-26b-it",
   "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.7-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+  "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite-preview",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-robotics-er-2-preview",
 ];
+
+// Bộ nhớ tạm đánh dấu model/key đang hết quota (429) hoặc ngừng hỗ trợ (404) để bỏ qua tức thì
+const cooldownUntil = new Map<string, number>();
+let roundRobinCursor = 0;
+
+function getConfiguredApiKeys(): string[] {
+  const multi = (process.env.GEMINI_API_KEYS ?? "")
+    .split(/[\s,;]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const single = (process.env.GEMINI_API_KEY ?? "").trim();
+  if (single && !multi.includes(single)) {
+    multi.unshift(single);
+  }
+  return multi;
+}
 
 function shiftMonth(ym: string, delta: number): string {
   const [yStr, mStr] = ym.split("-");
@@ -256,10 +286,69 @@ function resolveIntentWithHistory(
   return null;
 }
 
-async function callGeminiOnce(
-  apiKey: string,
-  payload: Record<string, unknown>,
-  timeoutMs = 4500
+function buildPayloadForModel(
+  modelName: string,
+  systemText: string,
+  contents: GeminiContent[],
+  tools?: unknown[],
+  maxOutputTokens = 600
+): Record<string, unknown> {
+  const isGemma = modelName.toLowerCase().startsWith("gemma-");
+
+  // Cụm model Gemma 4 không nhận trường systemInstruction hay tools riêng -> gộp chỉ dẫn vào tin nhắn user đầu tiên
+  if (isGemma) {
+    const mergedContents: GeminiContent[] = contents.map((c, idx) => {
+      if (idx === 0 && c.role === "user") {
+        const firstText = c.parts.map((p) => p.text ?? "").join("\n");
+        return {
+          role: "user",
+          parts: [{ text: `${systemText}\n\n${firstText}`.trim() }],
+        };
+      }
+      return c;
+    });
+
+    if (mergedContents.length === 0 || mergedContents[0].role !== "user") {
+      mergedContents.unshift({
+        role: "user",
+        parts: [{ text: systemText }],
+      });
+    }
+
+    return {
+      contents: mergedContents,
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens,
+      },
+    };
+  }
+
+  const payload: Record<string, unknown> = {
+    systemInstruction: { parts: [{ text: systemText }] },
+    contents,
+    generationConfig: {
+      temperature: 0.2,
+      maxOutputTokens,
+    },
+  };
+
+  if (tools && tools.length > 0) {
+    payload.tools = tools;
+  }
+
+  return payload;
+}
+
+async function callRotatedModels(
+  apiKeys: string[],
+  systemText: string,
+  contents: GeminiContent[],
+  options: {
+    requireNativeTools?: boolean;
+    maxAttempts?: number;
+    timeoutMs?: number;
+  } = {}
 ): Promise<{
   ok: boolean;
   model: string;
@@ -268,12 +357,66 @@ async function callGeminiOnce(
   data?: GeminiApiResponse;
   error?: string;
 }> {
+  const { requireNativeTools = false, maxAttempts = 5, timeoutMs = 4500 } = options;
+
+  const eligibleModels = requireNativeTools
+    ? ROUTER_MODEL_POOL.filter((m) => !m.toLowerCase().startsWith("gemma-"))
+    : ROUTER_MODEL_POOL;
+
+  const candidates: Array<{ keyIdx: number; apiKey: string; modelName: string }> = [];
+  for (const modelName of eligibleModels) {
+    for (let keyIdx = 0; keyIdx < apiKeys.length; keyIdx++) {
+      candidates.push({ keyIdx, apiKey: apiKeys[keyIdx], modelName });
+    }
+  }
+
+  if (candidates.length === 0) {
+    return {
+      ok: false,
+      model: ROUTER_MODEL_POOL[0],
+      status: 500,
+      sawQuotaExceeded: false,
+      error: "Không có model khả dụng.",
+    };
+  }
+
+  // Xoay vòng Round-Robin để chia đều tải qua Gemma 4 và các model Gemini
+  const startOffset = roundRobinCursor % candidates.length;
+  roundRobinCursor = (roundRobinCursor + 1) % candidates.length;
+
+  const ordered = [
+    ...candidates.slice(startOffset),
+    ...candidates.slice(0, startOffset),
+  ];
+
+  const now = Date.now();
+  const activeCandidates = ordered.filter((c) => {
+    const until = cooldownUntil.get(`${c.keyIdx}:${c.modelName}`) ?? 0;
+    return now >= until;
+  });
+
+  const poolToTry = (activeCandidates.length > 0 ? activeCandidates : ordered).slice(
+    0,
+    maxAttempts
+  );
+
   let lastError = "";
   let lastStatus = 502;
   let sawQuotaExceeded = false;
 
-  for (const modelName of FAST_MODELS) {
+  for (const candidate of poolToTry) {
+    const { keyIdx, apiKey, modelName } = candidate;
+    const cacheKey = `${keyIdx}:${modelName}`;
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+    const payload = buildPayloadForModel(
+      modelName,
+      systemText,
+      contents,
+      requireNativeTools ? [{ functionDeclarations: STUDIO_TOOL_DECLARATIONS }] : undefined,
+      600
+    );
+
     try {
       const res = await fetch(endpoint, {
         method: "POST",
@@ -284,9 +427,26 @@ async function callGeminiOnce(
 
       const data = (await res.json()) as GeminiApiResponse;
       if (res.ok) {
-        return { ok: true, model: modelName, status: res.status, sawQuotaExceeded, data };
+        const displayModel =
+          apiKeys.length > 1 ? `${modelName} (Key #${keyIdx + 1})` : modelName;
+        return {
+          ok: true,
+          model: displayModel,
+          status: res.status,
+          sawQuotaExceeded,
+          data,
+        };
       }
-      if (res.status === 429) sawQuotaExceeded = true;
+
+      if (res.status === 429) {
+        sawQuotaExceeded = true;
+        // Tạm bỏ qua cặp key+model này trong 10 phút
+        cooldownUntil.set(cacheKey, Date.now() + 10 * 60 * 1000);
+      } else if (res.status === 404 || res.status === 400) {
+        // Tạm bỏ qua model không tồn tại/không hỗ trợ trong 1 giờ
+        cooldownUntil.set(cacheKey, Date.now() + 60 * 60 * 1000);
+      }
+
       lastStatus = res.status;
       lastError = `${modelName} (${res.status}): ${data.error?.message || res.statusText}`;
     } catch (err) {
@@ -297,7 +457,7 @@ async function callGeminiOnce(
 
   return {
     ok: false,
-    model: FAST_MODELS[0],
+    model: poolToTry[0]?.modelName ?? ROUTER_MODEL_POOL[0],
     status: sawQuotaExceeded ? 429 : lastStatus,
     sawQuotaExceeded,
     error: lastError,
@@ -322,18 +482,21 @@ export async function POST(req: Request) {
   if (Array.isArray(body.messages) && body.messages.length > 0) {
     const recentMessages = body.messages.slice(-10);
     for (const msg of recentMessages) {
-      if (!msg.content?.trim()) continue;
-      if (msg.role === "user") userTexts.push(msg.content.trim());
+      const text = msg.content?.trim();
+      if (!text) continue;
+      const role = msg.role === "assistant" ? "model" : "user";
+      if (role === "user") userTexts.push(text);
       contents.push({
-        role: msg.role === "assistant" ? "model" : "user",
-        parts: [{ text: msg.content.trim() }],
+        role,
+        parts: [{ text }],
       });
     }
   } else if (typeof body.prompt === "string" && body.prompt.trim()) {
-    userTexts.push(body.prompt.trim());
+    const text = body.prompt.trim();
+    userTexts.push(text);
     contents.push({
       role: "user",
-      parts: [{ text: body.prompt.trim() }],
+      parts: [{ text }],
     });
   }
 
@@ -344,7 +507,6 @@ export async function POST(req: Request) {
   const todayIso = getDateKeyHCM();
   const detected = userTexts.length > 0 ? resolveIntentWithHistory(userTexts, todayIso) : null;
 
-  // Chế độ "Chỉ tra cứu trực tiếp" (0 tốn lượt AI, không cần GEMINI_API_KEY)
   if (body.directOnly) {
     if (!detected) {
       return NextResponse.json({
@@ -365,8 +527,8 @@ export async function POST(req: Request) {
     });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const apiKeys = getConfiguredApiKeys();
+  if (apiKeys.length === 0) {
     return NextResponse.json(
       { error: "Chưa cấu hình biến môi trường GEMINI_API_KEY trên máy chủ." },
       { status: 500 }
@@ -379,6 +541,7 @@ export async function POST(req: Request) {
     "Trả lời bằng tiếng Việt ngắn gọn, súc tích, định dạng tiền tệ VNĐ dễ đọc và tuyệt đối bám sát số liệu hệ thống cung cấp.",
   ].join(" ");
 
+  // 1. Luồng truy vấn dữ liệu Studio (Single-Pass): dùng được cả 16 model (Gemma 4 + Gemini)
   if (detected) {
     const toolResult = await executeStudioTool(detected.toolName, detected.args);
     const toolLabel = TOOL_DISPLAY_LABELS[detected.toolName] ?? detected.toolName;
@@ -395,18 +558,11 @@ export async function POST(req: Request) {
       },
     ];
 
-    const aiRes = await callGeminiOnce(
-      apiKey,
-      {
-        systemInstruction: { parts: [{ text: baseSystemText }] },
-        contents: singlePassContents,
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 600,
-        },
-      },
-      4500
-    );
+    const aiRes = await callRotatedModels(apiKeys, baseSystemText, singlePassContents, {
+      requireNativeTools: false,
+      maxAttempts: 5,
+      timeoutMs: 4500,
+    });
 
     if (aiRes.ok && aiRes.data) {
       const replyText = (aiRes.data.candidates?.[0]?.content?.parts ?? [])
@@ -424,74 +580,69 @@ export async function POST(req: Request) {
     }
 
     const reasonPrefix = aiRes.sawQuotaExceeded
-      ? "Hạn mức AI miễn phí trong ngày đã hết, dưới đây là dữ liệu mới nhất từ hệ thống:"
+      ? "Các model AI đang tạm chạm giới hạn, dưới đây là dữ liệu mới nhất từ hệ thống:"
       : "Máy chủ AI đang phản hồi chậm, dưới đây là dữ liệu trực tiếp từ hệ thống:";
 
     return NextResponse.json({
       reply: `${reasonPrefix}\n\n${detected.formatFallback(toolResult)}`,
-      routedVia: aiRes.sawQuotaExceeded
-        ? "Truy vấn trực tiếp (Hết quota AI trong ngày)"
-        : "Truy vấn trực tiếp (AI chậm)",
+      routedVia: "Truy vấn trực tiếp",
       toolsUsed: [toolLabel],
     });
   }
 
+  // 2. Luồng câu hỏi tự do: thử Tool Calling trên cụm Gemini trước, nếu hết quota thì chuyển sang Gemma 4
   const toolsUsed = new Set<string>();
-  let activeModel = FAST_MODELS[0];
+  let activeModel = ROUTER_MODEL_POOL[0];
 
   for (let step = 0; step < 3; step++) {
-    const result = await callGeminiOnce(
-      apiKey,
-      {
-        systemInstruction: {
-          parts: [
-            {
-              text: `${baseSystemText} Khi cần số liệu lịch chụp, booking, doanh thu, công nợ hoặc album, hãy gọi các hàm backend được cung cấp.`,
-            },
-          ],
-        },
-        contents,
-        tools: [{ functionDeclarations: STUDIO_TOOL_DECLARATIONS }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 600,
-        },
-      },
-      5000
-    );
+    const toolSystemText = `${baseSystemText} Khi cần số liệu lịch chụp, booking, doanh thu, công nợ hoặc album, hãy gọi các hàm backend được cung cấp.`;
+    const result = await callRotatedModels(apiKeys, toolSystemText, contents, {
+      requireNativeTools: true,
+      maxAttempts: 4,
+      timeoutMs: 4500,
+    });
 
     if (!result.ok || !result.data) {
-      if (result.sawQuotaExceeded) {
-        return NextResponse.json(
-          {
-            error:
-              "API Key Gemini đã hết 20 lượt miễn phí trong ngày (429). Hãy bật chế độ \"Tra cứu trực tiếp (0 lượt AI)\" ở thanh công cụ phía trên để xem số liệu ngay mà không tốn quota.",
-          },
-          { status: 429 }
-        );
+      // Nếu cụm Gemini hết quota, chuyển sang cụm Gemma 4 (60M token) để trả lời câu hỏi tự do
+      if (step === 0) {
+        const gemmaRes = await callRotatedModels(apiKeys, baseSystemText, contents, {
+          requireNativeTools: false,
+          maxAttempts: 3,
+          timeoutMs: 4500,
+        });
+
+        if (gemmaRes.ok && gemmaRes.data) {
+          const replyText = (gemmaRes.data.candidates?.[0]?.content?.parts ?? [])
+            .map((p) => p.text ?? "")
+            .join("")
+            .trim();
+          if (replyText) {
+            return NextResponse.json({
+              reply: replyText,
+              routedVia: gemmaRes.model,
+              toolsUsed: [],
+            });
+          }
+        }
       }
 
       return NextResponse.json(
         {
           error:
             result.error ||
-            "Máy chủ AI đang quá tải tạm thời. Vui lòng thử lại sau ít giây.",
+            "Các model AI đang bận. Hãy bật chế độ \"Chỉ tra cứu trực tiếp (0 lượt AI)\" để xem số liệu ngay.",
         },
-        { status: 502 }
+        { status: result.status }
       );
     }
 
     activeModel = result.model;
     const parts = result.data.candidates?.[0]?.content?.parts;
     if (!parts || parts.length === 0) {
-      return NextResponse.json(
-        { error: "AI trả về nội dung rỗng." },
-        { status: 502 }
-      );
+      return NextResponse.json({ error: "AI trả về nội dung rỗng." }, { status: 502 });
     }
 
     const functionCalls = parts.filter((p) => Boolean(p.functionCall));
-
     if (functionCalls.length === 0) {
       const replyText = parts
         .map((p) => p.text ?? "")
@@ -505,10 +656,7 @@ export async function POST(req: Request) {
       });
     }
 
-    contents.push({
-      role: "model",
-      parts,
-    });
+    contents.push({ role: "model", parts });
 
     const functionResponseParts: GeminiPart[] = [];
     for (const part of functionCalls) {
@@ -524,10 +672,7 @@ export async function POST(req: Request) {
       });
     }
 
-    contents.push({
-      role: "user",
-      parts: functionResponseParts,
-    });
+    contents.push({ role: "user", parts: functionResponseParts });
   }
 
   return NextResponse.json(
