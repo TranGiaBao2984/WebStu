@@ -37,12 +37,14 @@ import {
   ArrowDown,
   Calendar,
   SlidersHorizontal,
+  Lightbulb,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImageFiles } from "@/lib/image-compress";
 import {
   createModelAction,
   updateModelAction,
+  updateModelPhotoNoteAction,
   appendModelPhotosAction,
   deleteModelAction,
   bulkDeleteModelsAction,
@@ -116,18 +118,22 @@ function ModelPortraitImage({
 }
 
 /**
- * Lightbox xem ảnh hỗ trợ vuốt/kéo theo ngón tay trực tiếp trên mobile (real-time drag track),
- * phím mũi tên + ESC trên desktop và thanh chấm chọn nhanh.
+ * Lightbox xem ảnh hỗ trợ vuốt ngang, phím mũi tên + ESC
+ * và khung ghi chú set up đèn riêng cho từng tấm ảnh.
  */
 function ModelPhotoLightbox({
   model,
   initialIndex,
+  onNoteUpdated,
   onClose,
 }: {
   model: StudioModelItem;
   initialIndex: number;
+  onNoteUpdated?: (modelId: string, photoUrl: string, note: string) => void;
   onClose: () => void;
 }) {
+  const router = useRouter();
+  const { toast } = useToast();
   const gallery = useMemo(() => getModelPhotos(model), [model]);
   const [index, setIndex] = useState(() =>
     Math.min(Math.max(0, initialIndex), Math.max(0, gallery.length - 1))
@@ -135,6 +141,15 @@ function ModelPhotoLightbox({
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [snapDirection, setSnapDirection] = useState<"prev" | "next" | "reset" | null>(null);
+
+  // State quản lý note set up đèn cho từng ảnh
+  const [localNotes, setLocalNotes] = useState<Record<string, string>>(
+    () => model.photo_notes ?? {}
+  );
+  const [isEditingNote, setIsEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [copiedNote, setCopiedNote] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<{
@@ -154,14 +169,27 @@ function ModelPhotoLightbox({
   const hasMultiple = gallery.length > 1;
   const prevIndex = (index - 1 + gallery.length) % gallery.length;
   const nextIndex = (index + 1) % gallery.length;
+  const currentUrl = gallery[index] ?? "";
+  const currentNote = localNotes[currentUrl] ?? "";
+
+  const goToIndex = useCallback((nextIdx: number) => {
+    setIndex(nextIdx);
+    setDragOffset(0);
+    setIsEditingNote(false);
+    setCopiedNote(false);
+  }, []);
 
   const commitSnap = useCallback(
     (dir: "prev" | "next" | "reset" | null) => {
       if (!dir) return;
       if (dir === "next" && gallery.length > 1) {
         setIndex((prev) => (prev + 1) % gallery.length);
+        setIsEditingNote(false);
+        setCopiedNote(false);
       } else if (dir === "prev" && gallery.length > 1) {
         setIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+        setIsEditingNote(false);
+        setCopiedNote(false);
       }
       setSnapDirection(null);
       setDragOffset(0);
@@ -169,7 +197,6 @@ function ModelPhotoLightbox({
     [gallery.length]
   );
 
-  // Fallback timer phòng trường hợp prefers-reduced-motion tắt transitionend
   useEffect(() => {
     if (!snapDirection) return;
     const timer = window.setTimeout(() => {
@@ -178,18 +205,25 @@ function ModelPhotoLightbox({
     return () => window.clearTimeout(timer);
   }, [snapDirection, commitSnap]);
 
-  // Khóa cuộn nền + hỗ trợ phím mũi tên trái/phải & ESC
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditingNote) {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setIsEditingNote(false);
+        }
+        return;
+      }
+
       if (e.key === "Escape") {
         onClose();
       } else if (e.key === "ArrowRight" && hasMultiple && !snapDirection) {
-        setIndex((prev) => (prev + 1) % gallery.length);
+        goToIndex((index + 1) % gallery.length);
       } else if (e.key === "ArrowLeft" && hasMultiple && !snapDirection) {
-        setIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+        goToIndex((index - 1 + gallery.length) % gallery.length);
       }
     };
 
@@ -198,9 +232,8 @@ function ModelPhotoLightbox({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [gallery.length, hasMultiple, onClose, snapDirection]);
+  }, [gallery.length, goToIndex, hasMultiple, index, isEditingNote, onClose, snapDirection]);
 
-  // Preload ảnh kế tiếp & ảnh trước đó
   useEffect(() => {
     if (!hasMultiple) return;
     const preloadNext = new Image();
@@ -224,7 +257,7 @@ function ModelPhotoLightbox({
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
-      // Bỏ qua nếu trình duyệt không hỗ trợ capture
+      // Ignore
     }
   };
 
@@ -295,6 +328,52 @@ function ModelPhotoLightbox({
     setDragOffset(dir === "next" ? -width : width);
   };
 
+  const startEditNote = () => {
+    setNoteDraft(currentNote);
+    setIsEditingNote(true);
+  };
+
+  const handleSaveNote = async () => {
+    if (!currentUrl || isSavingNote) return;
+    setIsSavingNote(true);
+    try {
+      const res = await updateModelPhotoNoteAction(model.id, currentUrl, noteDraft);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+
+      const trimmed = noteDraft.trim();
+      setLocalNotes((prev) => {
+        const next = { ...prev };
+        if (trimmed) {
+          next[currentUrl] = trimmed;
+        } else {
+          delete next[currentUrl];
+        }
+        return next;
+      });
+      onNoteUpdated?.(model.id, currentUrl, trimmed);
+      setIsEditingNote(false);
+      toast.success(trimmed ? "Đã lưu ghi chú set up đèn" : "Đã xóa ghi chú ảnh");
+      router.refresh();
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleCopyNote = async () => {
+    if (!currentNote) return;
+    try {
+      await navigator.clipboard.writeText(currentNote);
+      setCopiedNote(true);
+      toast.success("Đã sao chép thông số set up đèn");
+      window.setTimeout(() => setCopiedNote(false), 2000);
+    } catch {
+      // Ignore
+    }
+  };
+
   if (gallery.length === 0) return null;
 
   const trackTransform = hasMultiple
@@ -311,14 +390,22 @@ function ModelPhotoLightbox({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-white p-3 shadow-2xl sm:p-4"
+        className="relative flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-white p-3 shadow-2xl sm:p-4"
       >
         {/* Thanh tiêu đề Lightbox */}
-        <div className="mb-2.5 flex w-full items-center justify-between gap-3 px-1">
+        <div className="mb-2 flex w-full items-center justify-between gap-3 px-1">
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-foreground sm:text-base">
-              {model.name}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="truncate text-sm font-bold text-foreground sm:text-base">
+                {model.name}
+              </p>
+              {currentNote && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200">
+                  <Lightbulb className="h-3 w-3 text-amber-500" />
+                  Có note đèn
+                </span>
+              )}
+            </div>
             <p className="text-xs tabular-nums text-muted-foreground">
               Ảnh {index + 1} / {gallery.length}
               {hasMultiple && (
@@ -365,7 +452,7 @@ function ModelPhotoLightbox({
           >
             {hasMultiple ? (
               <>
-                <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+                <div className="flex h-[48dvh] max-h-[56vh] w-full shrink-0 items-center justify-center px-1 sm:h-[54dvh]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={gallery[prevIndex]}
@@ -375,7 +462,7 @@ function ModelPhotoLightbox({
                     className="pointer-events-none max-h-full w-auto rounded-lg object-contain"
                   />
                 </div>
-                <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+                <div className="flex h-[48dvh] max-h-[56vh] w-full shrink-0 items-center justify-center px-1 sm:h-[54dvh]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={gallery[index]}
@@ -385,7 +472,7 @@ function ModelPhotoLightbox({
                     className="pointer-events-none max-h-full w-auto rounded-lg object-contain"
                   />
                 </div>
-                <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+                <div className="flex h-[48dvh] max-h-[56vh] w-full shrink-0 items-center justify-center px-1 sm:h-[54dvh]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={gallery[nextIndex]}
@@ -397,7 +484,7 @@ function ModelPhotoLightbox({
                 </div>
               </>
             ) : (
-              <div className="flex h-[68dvh] max-h-[74vh] w-full shrink-0 items-center justify-center px-1">
+              <div className="flex h-[48dvh] max-h-[56vh] w-full shrink-0 items-center justify-center px-1 sm:h-[54dvh]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={gallery[0]}
@@ -434,26 +521,128 @@ function ModelPhotoLightbox({
           )}
         </div>
 
+        {/* Khung ghi chú Set up đèn cho tấm ảnh đang xem */}
+        <div className="mt-2.5 rounded-xl border border-border bg-muted/25 p-2.5 sm:p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+              <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+              <span>Set up đèn & Thông số chụp (Ảnh #{index + 1})</span>
+            </div>
+
+            {!isEditingNote && (
+              <div className="flex items-center gap-1.5">
+                {currentNote && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyNote()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:border-[#0297DE] hover:text-[#0297DE] cursor-pointer"
+                  >
+                    {copiedNote ? (
+                      <Check className="h-3 w-3 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>Chép</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={startEditNote}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0297DE] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0297DE]/90 cursor-pointer"
+                >
+                  <Pencil className="h-3 w-3" />
+                  <span>{currentNote ? "Sửa note" : "+ Thêm note đèn"}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {isEditingNote ? (
+            <div className="mt-2 space-y-2">
+              <textarea
+                rows={3}
+                autoFocus
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    void handleSaveNote();
+                  }
+                }}
+                placeholder="VD: Key light: Godox AD600 + Octabox 120cm góc 45° trái (công suất 1/4) | Fill: Hắt sáng bạc phải | Rim light: Đèn tóc sau | Camera: 85mm f/2.8, ISO 100, 1/160s"
+                className="flex w-full rounded-lg border border-input bg-white px-2.5 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-muted-foreground">
+                  Mẹo: Bấm Ctrl + Enter để lưu nhanh
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isSavingNote}
+                    onClick={() => setIsEditingNote(false)}
+                    className="h-7 bg-white px-2.5 text-xs"
+                  >
+                    {vi.common.cancel}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isSavingNote}
+                    onClick={() => void handleSaveNote()}
+                    className="h-7 bg-[#0297DE] px-3 text-xs text-white hover:bg-[#0297DE]/90"
+                  >
+                    {isSavingNote ? vi.common.saving : "Lưu note đèn"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : currentNote ? (
+            <p className="mt-1.5 max-h-20 overflow-y-auto whitespace-pre-line rounded-lg border border-[#0297DE]/20 bg-white px-2.5 py-2 text-xs leading-relaxed text-foreground">
+              {currentNote}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Chưa có ghi chú set up đèn cho tấm ảnh này. Bấm{" "}
+              <button
+                type="button"
+                onClick={startEditNote}
+                className="font-semibold text-[#0297DE] hover:underline cursor-pointer"
+              >
+                + Thêm note đèn
+              </button>{" "}
+              để lưu công thức ánh sáng.
+            </p>
+          )}
+        </div>
+
         {/* Thanh chấm chỉ báo vị trí ảnh */}
         {hasMultiple && (
-          <div className="mt-2.5 flex items-center justify-center gap-1.5 overflow-x-auto py-1">
-            {gallery.map((_, dotIdx) => {
+          <div className="mt-2 flex items-center justify-center gap-1.5 overflow-x-auto py-1">
+            {gallery.map((url, dotIdx) => {
               const active = dotIdx === index;
+              const hasNote = Boolean(localNotes[url]);
               return (
                 <button
                   key={dotIdx}
                   type="button"
                   onClick={() => {
                     if (snapDirection === null) {
-                      setIndex(dotIdx);
-                      setDragOffset(0);
+                      goToIndex(dotIdx);
                     }
                   }}
+                  title={hasNote ? `Ảnh ${dotIdx + 1} (Có note đèn)` : `Ảnh ${dotIdx + 1}`}
                   aria-label={`Xem ảnh ${dotIdx + 1}`}
                   className={cn(
                     "h-2 rounded-full transition-all cursor-pointer",
                     active
                       ? "w-5 bg-[#0297DE]"
+                      : hasNote
+                      ? "w-2 bg-amber-400 hover:bg-amber-500"
                       : "w-2 bg-border hover:bg-[#0297DE]/50"
                   )}
                 />
@@ -495,6 +684,10 @@ const ModelGridCard = memo(function ModelGridCard({
 }: ModelGridCardProps) {
   const modelPhotos = useMemo(() => getModelPhotos(model), [model]);
   const cover = modelPhotos[0];
+  const notedCount = useMemo(
+    () => modelPhotos.filter((u) => Boolean(model.photo_notes?.[u])).length,
+    [model.photo_notes, modelPhotos]
+  );
 
   return (
     <Card
@@ -528,6 +721,16 @@ const ModelGridCard = memo(function ModelGridCard({
             className="h-4 w-4 rounded border-border accent-[#0297DE] shadow-2xs cursor-pointer"
           />
         </div>
+
+        {notedCount > 0 && (
+          <span
+            title={`Có ${notedCount} ảnh đã ghi chú set up đèn`}
+            className="absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-amber-500/90 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur-2xs"
+          >
+            <Lightbulb className="h-2.5 w-2.5" />
+            {notedCount}
+          </span>
+        )}
 
         {modelPhotos.length > 0 && (
           <button
@@ -684,6 +887,8 @@ export function ModelsClient({
   const [styles, setStyles] = useState<string[]>([]);
   const [customStyle, setCustomStyle] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
+  const [photoNotes, setPhotoNotes] = useState<Record<string, string>>({});
+  const [activeNotePhotoUrl, setActiveNotePhotoUrl] = useState<string | null>(null);
   const [urlInput, setUrlInput] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -750,11 +955,15 @@ export function ModelsClient({
         return false;
       }
       if (!q) return true;
+      const matchesPhotoNote = Object.values(m.photo_notes ?? {}).some((n) =>
+        n.toLowerCase().includes(q)
+      );
       return (
         m.name.toLowerCase().includes(q) ||
         (m.phone ?? "").toLowerCase().includes(q) ||
         (m.notes ?? "").toLowerCase().includes(q) ||
-        m.styles.some((s) => s.toLowerCase().includes(q))
+        m.styles.some((s) => s.toLowerCase().includes(q)) ||
+        matchesPhotoNote
       );
     });
 
@@ -801,6 +1010,8 @@ export function ModelsClient({
     setStyles([]);
     setCustomStyle("");
     setPhotos([]);
+    setPhotoNotes({});
+    setActiveNotePhotoUrl(null);
     setUrlInput("");
     setNotes("");
     setEditingModel(null);
@@ -824,6 +1035,8 @@ export function ModelsClient({
     setStyles(m.styles ?? []);
     setCustomStyle("");
     setPhotos(getModelPhotos(m));
+    setPhotoNotes(m.photo_notes ?? {});
+    setActiveNotePhotoUrl(null);
     setUrlInput("");
     setNotes(m.notes ?? "");
     setShowForm(true);
@@ -840,6 +1053,8 @@ export function ModelsClient({
     setStyles(m.styles ?? []);
     setCustomStyle("");
     setPhotos(getModelPhotos(m));
+    setPhotoNotes(m.photo_notes ?? {});
+    setActiveNotePhotoUrl(null);
     setUrlInput("");
     setNotes(m.notes ?? "");
     setShowForm(true);
@@ -969,7 +1184,18 @@ export function ModelsClient({
   };
 
   const removePhoto = (idx: number) => {
+    const removedUrl = photos[idx];
     setPhotos((prev) => prev.filter((_, i) => i !== idx));
+    if (removedUrl) {
+      setPhotoNotes((prev) => {
+        const next = { ...prev };
+        delete next[removedUrl];
+        return next;
+      });
+      if (activeNotePhotoUrl === removedUrl) {
+        setActiveNotePhotoUrl(null);
+      }
+    }
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -988,6 +1214,7 @@ export function ModelsClient({
         social_link: socialLink,
         styles,
         notes,
+        photo_notes: photoNotes,
       };
 
       const res =
@@ -1176,7 +1403,30 @@ export function ModelsClient({
     setLightbox({ model, index });
   }, []);
 
+  const handleLightboxNoteUpdated = useCallback(
+    (modelId: string, photoUrl: string, note: string) => {
+      setLightbox((prev) => {
+        if (!prev || prev.model.id !== modelId) return prev;
+        const nextNotes = { ...(prev.model.photo_notes ?? {}) };
+        if (note) {
+          nextNotes[photoUrl] = note;
+        } else {
+          delete nextNotes[photoUrl];
+        }
+        return {
+          ...prev,
+          model: {
+            ...prev.model,
+            photo_notes: nextNotes,
+          },
+        };
+      });
+    },
+    []
+  );
+
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const activeNotePhotoIndex = activeNotePhotoUrl ? photos.indexOf(activeNotePhotoUrl) : -1;
 
   return (
     <div className="space-y-6">
@@ -1314,9 +1564,16 @@ export function ModelsClient({
                 </div>
               </div>
 
-              {/* Khu vực tải ảnh & quản lý thứ tự ảnh */}
+              {/* Khu vực tải ảnh & quản lý thứ tự + note set up đèn từng ảnh */}
               <div className="space-y-2.5">
-                <Label>{vi.models.fields.photos}</Label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>{vi.models.fields.photos}</Label>
+                  {photos.length > 0 && (
+                    <span className="text-[11px] text-muted-foreground">
+                      Bấm nút <strong className="text-foreground">Note đèn</strong> trên từng ảnh để ghi công thức ánh sáng
+                    </span>
+                  )}
+                </div>
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -1380,73 +1637,134 @@ export function ModelsClient({
                 </div>
 
                 {photos.length > 0 && (
-                  <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 md:grid-cols-6">
-                    {photos.map((url, idx) => (
-                      <div
-                        key={`${url}-${idx}`}
-                        className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border bg-muted"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={url}
-                          alt={`${name || "Mẫu"} ${idx + 1}`}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover"
-                        />
+                  <>
+                    <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 md:grid-cols-6">
+                      {photos.map((url, idx) => {
+                        const hasNote = Boolean(photoNotes[url]?.trim());
+                        const isEditingThisNote = activeNotePhotoUrl === url;
+                        return (
+                          <div
+                            key={`${url}-${idx}`}
+                            className={cn(
+                              "group relative aspect-[3/4] overflow-hidden rounded-xl border bg-muted",
+                              isEditingThisNote
+                                ? "border-[#0297DE] ring-2 ring-[#0297DE]/30"
+                                : "border-border"
+                            )}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`${name || "Mẫu"} ${idx + 1}`}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover"
+                            />
 
-                        {idx === 0 ? (
-                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                            <Star className="h-2.5 w-2.5 fill-white" />
-                            {vi.models.fields.coverBadge}
+                            {idx === 0 ? (
+                              <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                <Star className="h-2.5 w-2.5 fill-white" />
+                                {vi.models.fields.coverBadge}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => makeCoverPhoto(idx)}
+                                className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white transition-opacity sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
+                              >
+                                {vi.models.fields.setCoverBtn}
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => removePhoto(idx)}
+                              aria-label={vi.common.delete}
+                              className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-destructive cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+
+                            {/* Nút mở nhanh note set up đèn cho từng ảnh */}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveNotePhotoUrl((prev) => (prev === url ? null : url))
+                              }
+                              className={cn(
+                                "absolute left-1.5 bottom-8 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold shadow-2xs cursor-pointer",
+                                hasNote || isEditingThisNote
+                                  ? "bg-amber-500 text-white"
+                                  : "bg-black/70 text-white sm:opacity-0 sm:group-hover:opacity-100"
+                              )}
+                            >
+                              <Lightbulb className="h-2.5 w-2.5" />
+                              <span>{hasNote ? "Đã note đèn" : "Note đèn"}</span>
+                            </button>
+
+                            {photos.length > 1 && (
+                              <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => movePhoto(idx, -1)}
+                                  aria-label={vi.models.fields.moveLeftAria}
+                                  className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ArrowLeft className="h-3 w-3" />
+                                </button>
+                                <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                                  #{idx + 1}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={idx === photos.length - 1}
+                                  onClick={() => movePhoto(idx, 1)}
+                                  aria-label={vi.models.fields.moveRightAria}
+                                  className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
+                                >
+                                  <ArrowRight className="h-3 w-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {activeNotePhotoUrl && activeNotePhotoIndex !== -1 && (
+                      <div className="rounded-xl border border-[#0297DE]/40 bg-accent/40 p-3">
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                            <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                            <span>
+                              Ghi chú set up đèn cho Ảnh #{activeNotePhotoIndex + 1}
+                            </span>
                           </span>
-                        ) : (
                           <button
                             type="button"
-                            onClick={() => makeCoverPhoto(idx)}
-                            className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white transition-opacity sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
+                            onClick={() => setActiveNotePhotoUrl(null)}
+                            className="text-xs font-semibold text-[#0297DE] hover:underline cursor-pointer"
                           >
-                            {vi.models.fields.setCoverBtn}
+                            Xong
                           </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => removePhoto(idx)}
-                          aria-label={vi.common.delete}
-                          className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-destructive cursor-pointer"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-
-                        {photos.length > 1 && (
-                          <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => movePhoto(idx, -1)}
-                              aria-label={vi.models.fields.moveLeftAria}
-                              className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
-                            >
-                              <ArrowLeft className="h-3 w-3" />
-                            </button>
-                            <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
-                              #{idx + 1}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={idx === photos.length - 1}
-                              onClick={() => movePhoto(idx, 1)}
-                              aria-label={vi.models.fields.moveRightAria}
-                              className="flex h-6 w-6 items-center justify-center rounded-md bg-black/70 text-white disabled:opacity-30 cursor-pointer"
-                            >
-                              <ArrowRight className="h-3 w-3" />
-                            </button>
-                          </div>
-                        )}
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={photoNotes[activeNotePhotoUrl] ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPhotoNotes((prev) => ({
+                              ...prev,
+                              [activeNotePhotoUrl]: val,
+                            }));
+                          }}
+                          placeholder="VD: Key light: Godox AD600 + Octabox 120cm góc 45° trái (1/4) | Fill: Hắt sáng phải | Camera: 85mm f/2.8, ISO 100"
+                          className="flex w-full rounded-lg border border-input bg-white px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:border-[#0297DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0297DE]/20"
+                        />
                       </div>
-                    ))}
-                  </div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -2249,9 +2567,9 @@ export function ModelsClient({
                 </div>
 
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-muted-foreground">
-                      {vi.models.detail.galleryHeading(gallery.length)}
+                      {vi.models.detail.galleryHeading(gallery.length)} — Bấm vào ảnh để xem hoặc ghi chú set up đèn
                     </p>
                     <div>
                       <input
@@ -2280,28 +2598,40 @@ export function ModelsClient({
 
                   {gallery.length > 0 ? (
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {gallery.map((url, idx) => (
-                        <button
-                          key={`${url}-${idx}`}
-                          type="button"
-                          onClick={() => setLightbox({ model: detailModel, index: idx })}
-                          className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border bg-muted cursor-zoom-in"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={url}
-                            alt={`${detailModel.name} ${idx + 1}`}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
-                          />
-                          {idx === 0 && (
-                            <span className="absolute left-1.5 top-1.5 rounded bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                              {vi.models.fields.coverBadge}
-                            </span>
-                          )}
-                        </button>
-                      ))}
+                      {gallery.map((url, idx) => {
+                        const photoNote = detailModel.photo_notes?.[url];
+                        return (
+                          <button
+                            key={`${url}-${idx}`}
+                            type="button"
+                            onClick={() => setLightbox({ model: detailModel, index: idx })}
+                            className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border bg-muted cursor-zoom-in text-left"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`${detailModel.name} ${idx + 1}`}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
+                            />
+                            {idx === 0 && (
+                              <span className="absolute left-1.5 top-1.5 rounded bg-[#0297DE] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                {vi.models.fields.coverBadge}
+                              </span>
+                            )}
+                            {photoNote && (
+                              <span
+                                title={photoNote}
+                                className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-2xs"
+                              >
+                                <Lightbulb className="h-3 w-3 shrink-0 text-amber-400" />
+                                <span className="truncate">{photoNote}</span>
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
@@ -2350,12 +2680,13 @@ export function ModelsClient({
         );
       })()}
 
-      {/* LIGHTBOX XEM PHÓNG TO ẢNH (HỖ TRỢ VUỐT NGÓN TAY TRỰC TIẾP TRÊN MOBILE) */}
+      {/* LIGHTBOX XEM PHÓNG TO ẢNH + NOTE SET UP ĐÈN TỪNG TẤM */}
       {lightbox && (
         <ModelPhotoLightbox
           key={`${lightbox.model.id}-${lightbox.index}`}
           model={lightbox.model}
           initialIndex={lightbox.index}
+          onNoteUpdated={handleLightboxNoteUpdated}
           onClose={() => setLightbox(null)}
         />
       )}

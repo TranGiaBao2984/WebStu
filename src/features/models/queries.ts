@@ -11,6 +11,7 @@ export interface StudioModelItem {
   social_link: string | null;
   styles: string[];
   notes: string | null;
+  photo_notes: Record<string, string>;
   created_at: string;
   updated_at: string;
 }
@@ -21,6 +22,17 @@ export interface StudioModelStyleItem {
   sort_order: number;
 }
 
+function parsePhotoNotes(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const result: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof k === "string" && typeof v === "string" && v.trim()) {
+      result[k] = v;
+    }
+  }
+  return result;
+}
+
 export const listStudioModels = cache(async (): Promise<{
   models: StudioModelItem[];
   tableMissing: boolean;
@@ -28,10 +40,21 @@ export const listStudioModels = cache(async (): Promise<{
   const supabase = await createClient();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+  let { data, error } = await (supabase as any)
     .from("studio_models")
-    .select("id, name, avatar_url, gallery_urls, phone, social_link, styles, notes, created_at, updated_at")
+    .select("id, name, avatar_url, gallery_urls, phone, social_link, styles, notes, photo_notes, created_at, updated_at")
     .order("created_at", { ascending: false });
+
+  // Fallback an toàn nếu cột photo_notes chưa được tạo trên Supabase
+  if (error && String(error.message ?? "").includes("photo_notes")) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fallback = await (supabase as any)
+      .from("studio_models")
+      .select("id, name, avatar_url, gallery_urls, phone, social_link, styles, notes, created_at, updated_at")
+      .order("created_at", { ascending: false });
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error) {
     const msg = String(error.message ?? "");
@@ -54,6 +77,7 @@ export const listStudioModels = cache(async (): Promise<{
       ? row.styles.map((s) => String(s)).filter(Boolean)
       : [],
     notes: row.notes ? String(row.notes) : null,
+    photo_notes: parsePhotoNotes(row.photo_notes),
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? row.created_at ?? ""),
   }));

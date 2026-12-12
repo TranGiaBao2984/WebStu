@@ -19,6 +19,18 @@ function normalizePayload(parsed: ModelInput) {
     new Set((parsed.styles ?? []).map((s) => s.trim()).filter(Boolean))
   );
 
+  const allowedSet = new Set(uniquePhotos);
+  const cleanedPhotoNotes: Record<string, string> = {};
+  if (parsed.photo_notes && typeof parsed.photo_notes === "object") {
+    for (const [rawUrl, rawNote] of Object.entries(parsed.photo_notes)) {
+      const cleanUrl = rawUrl.trim();
+      const cleanNote = typeof rawNote === "string" ? rawNote.trim() : "";
+      if (cleanUrl && allowedSet.has(cleanUrl) && cleanNote) {
+        cleanedPhotoNotes[cleanUrl] = cleanNote;
+      }
+    }
+  }
+
   return {
     name: parsed.name.trim(),
     avatar_url: cover,
@@ -27,6 +39,7 @@ function normalizePayload(parsed: ModelInput) {
     social_link: parsed.social_link?.trim() || null,
     styles: uniqueStyles,
     notes: parsed.notes?.trim() || null,
+    photo_notes: cleanedPhotoNotes,
   };
 }
 
@@ -56,7 +69,15 @@ export async function createModelAction(input: ModelInput): Promise<ActionResult
   const payload = normalizePayload(parsed.data);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any).from("studio_models").insert(payload);
+  let { error } = await (supabase as any).from("studio_models").insert(payload);
+
+  if (error && String(error.message ?? "").includes("photo_notes")) {
+    const { photo_notes: _ignored, ...legacyPayload } = payload;
+    void _ignored;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const retry = await (supabase as any).from("studio_models").insert(legacyPayload);
+    error = retry.error;
+  }
 
   if (error) {
     return { ok: false, message: error.message };
@@ -87,10 +108,21 @@ export async function updateModelAction(id: string, input: ModelInput): Promise<
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any)
+  let { error } = await (supabase as any)
     .from("studio_models")
     .update(payload)
     .eq("id", id);
+
+  if (error && String(error.message ?? "").includes("photo_notes")) {
+    const { photo_notes: _ignored, ...legacyPayload } = payload;
+    void _ignored;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const retry = await (supabase as any)
+      .from("studio_models")
+      .update(legacyPayload)
+      .eq("id", id);
+    error = retry.error;
+  }
 
   if (error) {
     return { ok: false, message: error.message };
@@ -107,6 +139,69 @@ export async function updateModelAction(id: string, input: ModelInput): Promise<
     if (pathsToRemove.length > 0) {
       await supabase.storage.from("models").remove(pathsToRemove);
     }
+  }
+
+  revalidatePath("/models");
+  return { ok: true };
+}
+
+export async function updateModelPhotoNoteAction(
+  modelId: string,
+  photoUrl: string,
+  rawNote: string
+): Promise<ActionResult> {
+  const cleanUrl = photoUrl.trim();
+  if (!modelId || !cleanUrl) {
+    return { ok: false, message: "Không xác định được ảnh cần ghi chú" };
+  }
+
+  const cleanNote = rawNote.trim();
+  if (cleanNote.length > 2000) {
+    return { ok: false, message: "Ghi chú set up đèn tối đa 2000 ký tự" };
+  }
+
+  const supabase = await createClient();
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: existing, error: fetchErr } = await (supabase as any)
+    .from("studio_models")
+    .select("photo_notes")
+    .eq("id", modelId)
+    .single();
+
+  if (fetchErr) {
+    const msg = String(fetchErr.message ?? "");
+    if (msg.includes("photo_notes") || fetchErr.code === "42703") {
+      return {
+        ok: false,
+        message: "Chưa tạo cột photo_notes trên Supabase. Hãy chạy lệnh SQL thêm cột photo_notes trước nhé.",
+      };
+    }
+    return { ok: false, message: msg || "Không tìm thấy hồ sơ mẫu" };
+  }
+
+  const currentNotes: Record<string, string> =
+    existing?.photo_notes && typeof existing.photo_notes === "object" && !Array.isArray(existing.photo_notes)
+      ? { ...(existing.photo_notes as Record<string, string>) }
+      : {};
+
+  if (cleanNote) {
+    currentNotes[cleanUrl] = cleanNote;
+  } else {
+    delete currentNotes[cleanUrl];
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any)
+    .from("studio_models")
+    .update({
+      photo_notes: currentNotes,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", modelId);
+
+  if (error) {
+    return { ok: false, message: error.message };
   }
 
   revalidatePath("/models");
@@ -325,7 +420,6 @@ export async function updateModelStyleAction(
     return { ok: false, message: error.message };
   }
 
-  // Cập nhật đồng bộ tag mới trên tất cả bạn mẫu đang gắn phong cách cũ
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: affectedModels } = await (supabase as any)
     .from("studio_models")
@@ -367,7 +461,6 @@ export async function deleteModelStyleAction(
     return { ok: false, message: error.message };
   }
 
-  // Gỡ tag đã xóa khỏi các bạn mẫu đang gắn tag này
   if (cleanName) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: affectedModels } = await (supabase as any)

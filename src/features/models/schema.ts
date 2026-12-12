@@ -8,6 +8,7 @@ export const modelSchema = z.object({
   social_link: z.string().trim().max(500).optional().default(""),
   styles: z.array(z.string().trim()).optional().default([]),
   notes: z.string().trim().max(2000).optional().default(""),
+  photo_notes: z.record(z.string(), z.string().max(2000)).optional().default({}),
 });
 
 export type ModelInput = z.infer<typeof modelSchema>;
