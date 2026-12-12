@@ -45,21 +45,14 @@ interface DetectedIntent {
 // Danh sách xoay vòng cân bằng giữa cụm Gemma 4 (60M token) và các biến thể Gemini Flash (36M token)
 const ROUTER_MODEL_POOL = [
   "gemma-4-31b-it",
-  "gemini-3.8-flash-lite",
-  "gemma-4-26b-it",
   "gemini-3.5-flash-lite",
-  "gemini-3.8-flash",
-  "gemini-3.7-flash",
-  "gemini-3.6-flash",
-  "gemini-3.5-flash",
-  "gemini-3-flash-preview",
-  "gemini-3.1-flash-lite-preview",
+  "gemma-4-26b-it",
   "gemini-3.1-flash-lite",
-  "gemini-flash-latest",
-  "gemini-flash-lite-latest",
-  "gemini-2.5-flash",
+  "gemini-3.6-flash",
+  "gemini-3-flash",
   "gemini-2.5-flash-lite",
   "gemini-robotics-er-2-preview",
+  "gemini-3.8-flash",
 ];
 
 // Bộ nhớ tạm đánh dấu model/key đang hết quota (429) hoặc ngừng hỗ trợ (404) để bỏ qua tức thì
